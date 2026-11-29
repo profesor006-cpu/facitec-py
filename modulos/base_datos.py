@@ -132,9 +132,20 @@ def guardar_mesas(mesas):
 # Los clientes y las ventas solo se agregan, nunca se reescriben
 
 def registrar_cliente(nombre, mesa=None):
+    """Registra un cliente y devuelve su ID.
+
+    ``mesa`` se conserva por compatibilidad con los llamadores anteriores. Si se
+    indica, el alta y la asignacion se confirman juntas o se revierten juntas.
+    """
     with conexion() as con:
-        con.execute("INSERT INTO clientes (nombre, mesa, llegada) VALUES (?, ?, ?)",
-                    (nombre, mesa, datetime.now().strftime(FORMATO_FECHA)))
+        con.execute("BEGIN IMMEDIATE")
+        cursor = con.execute(
+            "INSERT INTO clientes (nombre, mesa, llegada) VALUES (?, NULL, ?)",
+            (nombre, datetime.now().strftime(FORMATO_FECHA)))
+        cliente_id = cursor.lastrowid
+        if mesa is not None:
+            _asignar_mesa(con, cliente_id, mesa)
+        return cliente_id
 
 
 def clientes_de_hoy():
@@ -143,6 +154,55 @@ def clientes_de_hoy():
         return [dict(f) for f in con.execute(
             "SELECT nombre, mesa, llegada FROM clientes WHERE llegada LIKE ? ORDER BY id DESC",
             (hoy + "%",))]
+
+
+def clientes_sin_mesa_hoy():
+    """Devuelve los clientes registrados hoy que todavía no tienen mesa."""
+    hoy = datetime.now().strftime("%Y-%m-%d")
+    with conexion() as con:
+        return [dict(f) for f in con.execute(
+            "SELECT id, nombre, llegada FROM clientes "
+            "WHERE mesa IS NULL AND llegada LIKE ? ORDER BY id DESC",
+            (hoy + "%",))]
+
+
+def _asignar_mesa(con, cliente_id, numero_mesa):
+    """Valida y asigna una mesa usando la transacción activa de ``con``."""
+    cliente = con.execute("SELECT mesa FROM clientes WHERE id = ?", (cliente_id,)).fetchone()
+    if cliente is None:
+        raise ValueError(f"No existe el cliente #{cliente_id}.")
+    if cliente["mesa"] is not None:
+        raise ValueError(f"El cliente #{cliente_id} ya tiene una mesa asignada.")
+
+    mesa = con.execute("SELECT estado FROM mesas WHERE numero = ?", (numero_mesa,)).fetchone()
+    if mesa is None:
+        raise ValueError(f"No existe la mesa {numero_mesa}.")
+    if mesa["estado"] != "Libre":
+        raise ValueError(f"La mesa {numero_mesa} no está libre.")
+
+    # El bloqueo inmediato serializa las asignaciones concurrentes; las condiciones
+    # en ambos UPDATE también comprueban que el estado no haya cambiado.
+    actualizada = con.execute(
+        "UPDATE mesas SET estado = 'Ocupada' WHERE numero = ? AND estado = 'Libre'",
+        (numero_mesa,))
+    if actualizada.rowcount != 1:
+        raise ValueError(f"La mesa {numero_mesa} ya no está disponible.")
+    actualizado = con.execute(
+        "UPDATE clientes SET mesa = ? WHERE id = ? AND mesa IS NULL",
+        (numero_mesa, cliente_id))
+    if actualizado.rowcount != 1:
+        raise ValueError(f"El cliente #{cliente_id} ya tiene una mesa asignada.")
+
+
+def asignar_mesa_cliente(cliente_id, numero_mesa):
+    """Asigna una mesa existente y libre a un cliente aún sin mesa.
+
+    El vínculo del cliente y el cambio de estado de la mesa son atómicos.
+    ``ValueError`` describe por qué no se pudo completar la asignación.
+    """
+    with conexion() as con:
+        con.execute("BEGIN IMMEDIATE")
+        _asignar_mesa(con, cliente_id, numero_mesa)
 
 
 def registrar_mozo(nombre):
