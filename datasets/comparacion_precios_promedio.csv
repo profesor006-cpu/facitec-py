@@ -1,0 +1,45 @@
+﻿categoria,restaurante,presentacion,registros,precio_promedio_gs,precio_minimo_gs,precio_maximo_gs,estado,origen
+Pizza,KaruTech,Tamaño sin indicar,1,60000,60000,60000,Disponible,Menú inicial del repositorio
+Pizza,Aroma Lanches,Mediana,14,80000,80000,80000,Disponible,CSV de cartas externas
+Pizza,El Artesano,Mediana,39,61538,60000,65000,Disponible,CSV de cartas externas
+Pizza,Drei Schritte,Tamaño sin indicar,13,77692,70000,95000,Disponible,CSV de cartas externas
+Hamburguesa,KaruTech,Sin menú infantil,1,35000,35000,35000,Disponible,Menú inicial del repositorio
+Hamburguesa,Aroma Lanches,Sin menú infantil,15,28400,15000,40000,Disponible,CSV de cartas externas
+Hamburguesa,El Artesano,Sin menú infantil,0,,,,Sin datos,CSV de cartas externas
+Hamburguesa,Drei Schritte,Sin menú infantil,4,61250,55000,65000,Disponible,CSV de cartas externas
+Entrada,KaruTech,,1,18000,18000,18000,Disponible,Menú inicial del repositorio
+Entrada,Aroma Lanches,,16,36562,20000,55000,Disponible,CSV de cartas externas
+Entrada,El Artesano,,11,51364,25000,120000,Disponible,CSV de cartas externas
+Entrada,Drei Schritte,,27,64630,35000,140000,Disponible,CSV de cartas externas
+Postre,KaruTech,,0,,,,Sin datos,Menú inicial del repositorio
+Postre,Aroma Lanches,,3,12000,12000,12000,Disponible,CSV de cartas externas
+Postre,El Artesano,,0,,,,Sin datos,CSV de cartas externas
+Postre,Drei Schritte,,5,39000,25000,50000,Disponible,CSV de cartas externas
+Pasta,KaruTech,,1,52000,52000,52000,Disponible,Menú inicial del repositorio
+Pasta,Aroma Lanches,,0,,,,Sin datos,CSV de cartas externas
+Pasta,El Artesano,,0,,,,Sin datos,CSV de cartas externas
+Pasta,Drei Schritte,,6,110000,85000,130000,Disponible,CSV de cartas externas
+Carne,KaruTech,,1,50000,50000,50000,Disponible,Menú inicial del repositorio
+Carne,Aroma Lanches,,0,,,,Sin datos,CSV de cartas externas
+Carne,El Artesano,,0,,,,Sin datos,CSV de cartas externas
+Carne,Drei Schritte,,10,131500,85000,195000,Disponible,CSV de cartas externas
+Sándwiches,KaruTech,,0,,,,Sin datos,Menú inicial del repositorio
+Sándwiches,Aroma Lanches,,4,12750,8000,20000,Disponible,CSV de cartas externas
+Sándwiches,El Artesano,,0,,,,Sin datos,CSV de cartas externas
+Sándwiches,Drei Schritte,,0,,,,Sin datos,CSV de cartas externas
+Agua,KaruTech,,1,8000,8000,8000,Disponible,Menú inicial del repositorio
+Agua,Aroma Lanches,,0,,,,Sin datos,CSV de cartas externas
+Agua,El Artesano,,0,,,,Sin datos,CSV de cartas externas
+Agua,Drei Schritte,,3,10333,6000,15000,Disponible,CSV de cartas externas
+Gaseosa,KaruTech,,1,12000,12000,12000,Disponible,Menú inicial del repositorio
+Gaseosa,Aroma Lanches,,0,,,,Sin datos,CSV de cartas externas
+Gaseosa,El Artesano,,0,,,,Sin datos,CSV de cartas externas
+Gaseosa,Drei Schritte,,10,10500,8000,17000,Disponible,CSV de cartas externas
+Jugo,KaruTech,,1,15000,15000,15000,Disponible,Menú inicial del repositorio
+Jugo,Aroma Lanches,,0,,,,Sin datos,CSV de cartas externas
+Jugo,El Artesano,,0,,,,Sin datos,CSV de cartas externas
+Jugo,Drei Schritte,,7,37857,15000,65000,Disponible,CSV de cartas externas
+Cóctel,KaruTech,,0,,,,Sin datos,Menú inicial del repositorio
+Cóctel,Aroma Lanches,,7,25000,25000,25000,Disponible,CSV de cartas externas
+Cóctel,El Artesano,,0,,,,Sin datos,CSV de cartas externas
+Cóctel,Drei Schritte,,24,40417,28000,69000,Disponible,CSV de cartas externas

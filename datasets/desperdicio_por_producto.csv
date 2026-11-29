@@ -1,0 +1,85 @@
+﻿restaurante,dia,orden_dia,concurrencia,producto,alimentos_preparados_kg,alimentos_descartados_kg,origen,clientes,desperdicio_g_por_cliente
+KaruTech,Lunes,1,Baja,Pizza Napolitana,9.0,1.0,Simulado,38,26.32
+KaruTech,Lunes,1,Baja,Milanesa con papas,7.0,0.48,Simulado,38,12.63
+KaruTech,Lunes,1,Baja,Lasaña,4.0,0.52,Simulado,38,13.68
+KaruTech,Martes,2,Baja,Pizza Napolitana,9.9,1.0,Simulado,42,23.81
+KaruTech,Martes,2,Baja,Milanesa con papas,7.7,0.48,Simulado,42,11.43
+KaruTech,Martes,2,Baja,Lasaña,4.4,0.52,Simulado,42,12.38
+KaruTech,Miércoles,3,Media,Pizza Napolitana,10.8,0.82,Simulado,48,17.08
+KaruTech,Miércoles,3,Media,Milanesa con papas,8.4,0.7,Simulado,48,14.58
+KaruTech,Miércoles,3,Media,Lasaña,4.8,0.48,Simulado,48,10.00
+KaruTech,Jueves,4,Media,Pizza Napolitana,11.7,0.82,Simulado,56,14.64
+KaruTech,Jueves,4,Media,Milanesa con papas,9.1,0.7,Simulado,56,12.50
+KaruTech,Jueves,4,Media,Lasaña,5.2,0.48,Simulado,56,8.57
+KaruTech,Viernes,5,Alta,Pizza Napolitana,18.0,1.05,Simulado,85,12.35
+KaruTech,Viernes,5,Alta,Milanesa con papas,14.0,1.26,Simulado,85,14.82
+KaruTech,Viernes,5,Alta,Lasaña,8.0,0.69,Simulado,85,8.12
+KaruTech,Sábado,6,Alta,Pizza Napolitana,22.5,1.4,Simulado,108,12.96
+KaruTech,Sábado,6,Alta,Milanesa con papas,17.5,1.68,Simulado,108,15.56
+KaruTech,Sábado,6,Alta,Lasaña,10.0,0.92,Simulado,108,8.52
+KaruTech,Domingo,7,Alta,Pizza Napolitana,15.75,1.05,Simulado,72,14.58
+KaruTech,Domingo,7,Alta,Milanesa con papas,12.25,1.26,Simulado,72,17.50
+KaruTech,Domingo,7,Alta,Lasaña,7.0,0.69,Simulado,72,9.58
+Aroma Lanches,Lunes,1,Baja,Pizza Napolitana,6.75,0.9,Simulado,28,32.14
+Aroma Lanches,Lunes,1,Baja,X Burger,5.25,0.432,Simulado,28,15.43
+Aroma Lanches,Lunes,1,Baja,Papa frita,3.0,0.468,Simulado,28,16.71
+Aroma Lanches,Martes,2,Baja,Pizza Napolitana,7.2,0.8,Simulado,32,25.00
+Aroma Lanches,Martes,2,Baja,X Burger,5.6,0.384,Simulado,32,12.00
+Aroma Lanches,Martes,2,Baja,Papa frita,3.2,0.416,Simulado,32,13.00
+Aroma Lanches,Miércoles,3,Media,Pizza Napolitana,8.1,0.738,Simulado,38,19.42
+Aroma Lanches,Miércoles,3,Media,X Burger,6.3,0.63,Simulado,38,16.58
+Aroma Lanches,Miércoles,3,Media,Papa frita,3.6,0.432,Simulado,38,11.37
+Aroma Lanches,Jueves,4,Media,Pizza Napolitana,9.45,0.82,Simulado,45,18.22
+Aroma Lanches,Jueves,4,Media,X Burger,7.35,0.7,Simulado,45,15.56
+Aroma Lanches,Jueves,4,Media,Papa frita,4.2,0.48,Simulado,45,10.67
+Aroma Lanches,Viernes,5,Alta,Pizza Napolitana,16.2,1.12,Simulado,78,14.36
+Aroma Lanches,Viernes,5,Alta,X Burger,12.6,1.344,Simulado,78,17.23
+Aroma Lanches,Viernes,5,Alta,Papa frita,7.2,0.736,Simulado,78,9.44
+Aroma Lanches,Sábado,6,Alta,Pizza Napolitana,19.8,1.4,Simulado,95,14.74
+Aroma Lanches,Sábado,6,Alta,X Burger,15.4,1.68,Simulado,95,17.68
+Aroma Lanches,Sábado,6,Alta,Papa frita,8.8,0.92,Simulado,95,9.68
+Aroma Lanches,Domingo,7,Alta,Pizza Napolitana,14.4,1.05,Simulado,69,15.22
+Aroma Lanches,Domingo,7,Alta,X Burger,11.2,1.26,Simulado,69,18.26
+Aroma Lanches,Domingo,7,Alta,Papa frita,6.4,0.69,Simulado,69,10.00
+El Artesano,Lunes,1,Baja,Pizza Napolitana,5.4,0.75,Simulado,24,31.25
+El Artesano,Lunes,1,Baja,Pizza Pepperoni,4.2,0.36,Simulado,24,15.00
+El Artesano,Lunes,1,Baja,Papa frita simple,2.4,0.39,Simulado,24,16.25
+El Artesano,Martes,2,Baja,Pizza Napolitana,9.0,1.0,Simulado,40,25.00
+El Artesano,Martes,2,Baja,Pizza Pepperoni,7.0,0.48,Simulado,40,12.00
+El Artesano,Martes,2,Baja,Papa frita simple,4.0,0.52,Simulado,40,13.00
+El Artesano,Miércoles,3,Media,Pizza Napolitana,9.45,0.82,Simulado,43,19.07
+El Artesano,Miércoles,3,Media,Pizza Pepperoni,7.35,0.7,Simulado,43,16.28
+El Artesano,Miércoles,3,Media,Papa frita simple,4.2,0.48,Simulado,43,11.16
+El Artesano,Jueves,4,Media,Pizza Napolitana,11.7,0.984,Simulado,54,18.22
+El Artesano,Jueves,4,Media,Pizza Pepperoni,9.1,0.84,Simulado,54,15.56
+El Artesano,Jueves,4,Media,Papa frita simple,5.2,0.576,Simulado,54,10.67
+El Artesano,Viernes,5,Alta,Pizza Napolitana,16.2,1.19,Simulado,76,15.66
+El Artesano,Viernes,5,Alta,Pizza Pepperoni,12.6,1.428,Simulado,76,18.79
+El Artesano,Viernes,5,Alta,Papa frita simple,7.2,0.782,Simulado,76,10.29
+El Artesano,Sábado,6,Alta,Pizza Napolitana,21.15,1.54,Simulado,100,15.40
+El Artesano,Sábado,6,Alta,Pizza Pepperoni,16.45,1.848,Simulado,100,18.48
+El Artesano,Sábado,6,Alta,Papa frita simple,9.4,1.012,Simulado,100,10.12
+El Artesano,Domingo,7,Alta,Pizza Napolitana,17.55,1.225,Simulado,81,15.12
+El Artesano,Domingo,7,Alta,Pizza Pepperoni,13.65,1.47,Simulado,81,18.15
+El Artesano,Domingo,7,Alta,Papa frita simple,7.8,0.805,Simulado,81,9.94
+Drei Schritte,Lunes,1,Baja,Pizza 4 quesos,10.8,1.4,Simulado,46,30.43
+Drei Schritte,Lunes,1,Baja,Clásica da Drei,8.4,0.672,Simulado,46,14.61
+Drei Schritte,Lunes,1,Baja,Papas rústicas,4.8,0.728,Simulado,46,15.83
+Drei Schritte,Martes,2,Baja,Pizza 4 quesos,11.25,1.25,Simulado,50,25.00
+Drei Schritte,Martes,2,Baja,Clásica da Drei,8.75,0.6,Simulado,50,12.00
+Drei Schritte,Martes,2,Baja,Papas rústicas,5.0,0.65,Simulado,50,13.00
+Drei Schritte,Miércoles,3,Media,Pizza 4 quesos,12.6,1.107,Simulado,56,19.77
+Drei Schritte,Miércoles,3,Media,Clásica da Drei,9.8,0.945,Simulado,56,16.88
+Drei Schritte,Miércoles,3,Media,Papas rústicas,5.6,0.648,Simulado,56,11.57
+Drei Schritte,Jueves,4,Media,Pizza 4 quesos,17.1,1.476,Simulado,78,18.92
+Drei Schritte,Jueves,4,Media,Clásica da Drei,13.3,1.26,Simulado,78,16.15
+Drei Schritte,Jueves,4,Media,Papas rústicas,7.6,0.864,Simulado,78,11.08
+Drei Schritte,Viernes,5,Alta,Pizza 4 quesos,22.5,1.68,Simulado,104,16.15
+Drei Schritte,Viernes,5,Alta,Clásica da Drei,17.5,2.016,Simulado,104,19.38
+Drei Schritte,Viernes,5,Alta,Papas rústicas,10.0,1.104,Simulado,104,10.62
+Drei Schritte,Sábado,6,Alta,Pizza 4 quesos,28.35,2.1,Simulado,132,15.91
+Drei Schritte,Sábado,6,Alta,Clásica da Drei,22.05,2.52,Simulado,132,19.09
+Drei Schritte,Sábado,6,Alta,Papas rústicas,12.6,1.38,Simulado,132,10.45
+Drei Schritte,Domingo,7,Alta,Pizza 4 quesos,19.35,1.4,Simulado,89,15.73
+Drei Schritte,Domingo,7,Alta,Clásica da Drei,15.05,1.68,Simulado,89,18.88
+Drei Schritte,Domingo,7,Alta,Papas rústicas,8.6,0.92,Simulado,89,10.34

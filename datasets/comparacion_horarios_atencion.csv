@@ -1,0 +1,29 @@
+﻿restaurante,dia,orden_dia,apertura_1,cierre_1,cierre_1_dia_siguiente,apertura_2,cierre_2,cierre_2_dia_siguiente,horas_atencion_publicadas,estado,observacion,fuente
+KaruTech,Lunes,1,00:00,00:00,1,,,,24.0,Horario indicado por la usuaria,Atención 24 horas,Indicación de la usuaria
+KaruTech,Martes,2,00:00,00:00,1,,,,24.0,Horario indicado por la usuaria,Atención 24 horas,Indicación de la usuaria
+KaruTech,Miércoles,3,00:00,00:00,1,,,,24.0,Horario indicado por la usuaria,Atención 24 horas,Indicación de la usuaria
+KaruTech,Jueves,4,00:00,00:00,1,,,,24.0,Horario indicado por la usuaria,Atención 24 horas,Indicación de la usuaria
+KaruTech,Viernes,5,00:00,00:00,1,,,,24.0,Horario indicado por la usuaria,Atención 24 horas,Indicación de la usuaria
+KaruTech,Sábado,6,00:00,00:00,1,,,,24.0,Horario indicado por la usuaria,Atención 24 horas,Indicación de la usuaria
+KaruTech,Domingo,7,00:00,00:00,1,,,,24.0,Horario indicado por la usuaria,Atención 24 horas,Indicación de la usuaria
+Aroma Lanches,Lunes,1,00:00,00:00,1,,,,24.0,Publicado en un directorio; por confirmar,Figura abierto 24 horas,https://restaurantguru.com/Aroma-Lanches-Katuete
+Aroma Lanches,Martes,2,00:00,00:00,1,,,,24.0,Publicado en un directorio; por confirmar,Figura abierto 24 horas,https://restaurantguru.com/Aroma-Lanches-Katuete
+Aroma Lanches,Miércoles,3,00:00,00:00,1,,,,24.0,Publicado en un directorio; por confirmar,Figura abierto 24 horas,https://restaurantguru.com/Aroma-Lanches-Katuete
+Aroma Lanches,Jueves,4,00:00,00:00,1,,,,24.0,Publicado en un directorio; por confirmar,Figura abierto 24 horas,https://restaurantguru.com/Aroma-Lanches-Katuete
+Aroma Lanches,Viernes,5,00:00,00:00,1,,,,24.0,Publicado en un directorio; por confirmar,Figura abierto 24 horas,https://restaurantguru.com/Aroma-Lanches-Katuete
+Aroma Lanches,Sábado,6,00:00,00:00,1,,,,24.0,Publicado en un directorio; por confirmar,Figura abierto 24 horas,https://restaurantguru.com/Aroma-Lanches-Katuete
+Aroma Lanches,Domingo,7,00:00,00:00,1,,,,24.0,Publicado en un directorio; por confirmar,Figura abierto 24 horas,https://restaurantguru.com/Aroma-Lanches-Katuete
+El Artesano,Lunes,1,11:30,14:00,0,,,,2.5,Publicado en directorio,,https://jakaru.com.py/restaurant/el-artesano-pizzeria/
+El Artesano,Martes,2,11:30,14:00,0,18:00,23:00,0,7.5,Publicado en directorio,,https://jakaru.com.py/restaurant/el-artesano-pizzeria/
+El Artesano,Miércoles,3,11:30,14:00,0,18:00,23:00,0,7.5,Publicado en directorio,,https://jakaru.com.py/restaurant/el-artesano-pizzeria/
+El Artesano,Jueves,4,11:30,14:00,0,18:00,23:00,0,7.5,Publicado en directorio,,https://jakaru.com.py/restaurant/el-artesano-pizzeria/
+El Artesano,Viernes,5,11:30,14:00,0,18:00,23:00,0,7.5,Publicado en directorio,,https://jakaru.com.py/restaurant/el-artesano-pizzeria/
+El Artesano,Sábado,6,11:30,14:00,0,18:00,23:00,0,7.5,Publicado en directorio,,https://jakaru.com.py/restaurant/el-artesano-pizzeria/
+El Artesano,Domingo,7,18:00,23:00,0,,,,5.0,Publicado en directorio,,https://jakaru.com.py/restaurant/el-artesano-pizzeria/
+Drei Schritte,Lunes,1,11:00,14:00,0,17:00,00:00,1,10.0,Publicado en directorio,,https://restaurantguru.com/Drei-Schritte-Katuete-Katuete
+Drei Schritte,Martes,2,11:00,14:00,0,17:00,00:00,1,10.0,Publicado en directorio,,https://restaurantguru.com/Drei-Schritte-Katuete-Katuete
+Drei Schritte,Miércoles,3,11:00,14:00,0,17:00,00:00,1,10.0,Publicado en directorio,,https://restaurantguru.com/Drei-Schritte-Katuete-Katuete
+Drei Schritte,Jueves,4,11:00,14:00,0,17:00,03:00,1,13.0,Publicado en directorio,,https://restaurantguru.com/Drei-Schritte-Katuete-Katuete
+Drei Schritte,Viernes,5,11:00,14:00,0,17:00,03:00,1,13.0,Publicado en directorio,,https://restaurantguru.com/Drei-Schritte-Katuete-Katuete
+Drei Schritte,Sábado,6,11:00,14:00,0,17:00,03:00,1,13.0,Publicado en directorio,,https://restaurantguru.com/Drei-Schritte-Katuete-Katuete
+Drei Schritte,Domingo,7,11:00,14:00,0,17:00,00:00,1,10.0,Publicado en directorio,,https://restaurantguru.com/Drei-Schritte-Katuete-Katuete
