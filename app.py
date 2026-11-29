@@ -27,7 +27,67 @@ from modulos.pass_ import LIMITE_DEMORA, Pass
 NOMBRE_VALIDO = re.compile(r"^[A-Za-zÁÉÍÓÚáéíóúÑñÜü' .-]+$")
 ICONOS = {PENDIENTE: "🟡", EN_PREPARACION: "🟠", LISTA: "🟢", ENTREGADA: "🔵", COBRADA: "⚪"}
 
+AZUL_GRAFICO = "#2563EB"
+COLORES_LOCALES = {
+    "KaruTech": AZUL_GRAFICO,
+    "Aroma Lanches": "#0EA5E9",
+    "El Artesano": "#8B5CF6",
+    "Drei Schritte": "#0F8B80",
+}
+
+
+def escala_locales(locales):
+    colores = COLORES_LOCALES | {
+        local: ["#DB2777", "#64748B", "#65A30D"][i % 3]
+        for i, local in enumerate(sorted(set(locales) - COLORES_LOCALES.keys()))
+    }
+    return alt.Scale(domain=list(colores), range=list(colores.values()))
+
+
+def grafico_por_local(tabla, medida):
+    grafico = alt.Chart(tabla).mark_bar(cornerRadiusEnd=4).encode(
+        x=alt.X("Restaurante:N", title="Local", axis=alt.Axis(labelAngle=0)),
+        y=alt.Y(field=medida, type="quantitative", title=medida),
+        color=alt.Color("Restaurante:N", scale=escala_locales(tabla["Restaurante"]), legend=None),
+        tooltip=[alt.Tooltip("Restaurante:N", title="Local"),
+                 alt.Tooltip(field=medida, type="quantitative", format=",.2~f")],
+    )
+    st.altair_chart(grafico, use_container_width=True)
+
+
 st.set_page_config(page_title="KaruTech", page_icon="🍽️", layout="wide")
+
+st.markdown("""
+<style>
+    [data-testid="stMetric"] {
+        background: #FFFFFF;
+        border: 1px solid #D8CBBB;
+        border-radius: 0.85rem;
+        padding: 0.9rem 1rem;
+    }
+    [data-testid="stSidebar"] [role="radiogroup"] label {
+        border-radius: 0.55rem;
+        padding: 0.35rem 0.55rem;
+    }
+    [data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) {
+        background: #F2D9A6;
+        font-weight: 650;
+    }
+    button[data-testid$="Primary"]:not(:disabled) {
+        background: #E7BC56;
+        border-color: #9C6C24;
+        color: #30251A;
+    }
+    button[data-testid$="Primary"]:hover:not(:disabled) {
+        background: #F0CF83;
+        color: #30251A;
+    }
+    button[data-testid$="Primary"]:focus-visible {
+        outline: 2px solid #875813;
+        outline-offset: 2px;
+    }
+</style>
+""", unsafe_allow_html=True)
 
 
 
@@ -101,7 +161,8 @@ def mostrar_panel_desperdicio(tabla):
         x=alt.X("dia:N", title="Día de la semana", sort=semana),
         xOffset="restaurante:N",
         y=alt.Y(f"{indicador}:Q", title=indicador),
-        color=alt.Color("restaurante:N", title="Local"),
+        color=alt.Color("restaurante:N", title="Local",
+                        scale=escala_locales(diario["restaurante"])),
         tooltip=[alt.Tooltip("restaurante:N", title="Local"), alt.Tooltip("dia:N", title="Día"),
                  alt.Tooltip(f"{indicador}:Q", title=indicador, format=".2f")],
     )
@@ -146,8 +207,8 @@ def mostrar_barras_comparativas(datos, campo, etiqueta):
     if grafico.empty:
         st.info("No hay valores para graficar en esta selección.")
     else:
-        st.bar_chart(grafico.rename(columns={"restaurante": "Restaurante", campo: etiqueta}),
-                     x="Restaurante", y=etiqueta)
+        grafico_por_local(grafico.rename(columns={"restaurante": "Restaurante", campo: etiqueta}),
+                          etiqueta)
 
 
 def mostrar_grafico_menu(tabla):
@@ -169,8 +230,10 @@ def mostrar_grafico_menu(tabla):
     if datos.empty:
         st.info("No hay precios para esta selección.")
     else:
-        st.dataframe(datos[["Producto", "Precio (Gs.)"]], hide_index=True)
-        st.bar_chart(datos, x="Producto", y="Precio (Gs.)")
+        st.dataframe(datos[["Producto", "Precio (Gs.)"]].assign(
+            **{"Precio (Gs.)": datos["Precio (Gs.)"].map(gs)}), hide_index=True)
+        st.bar_chart(datos, x="Producto", y="Precio (Gs.)",
+                     color=COLORES_LOCALES.get(local, AZUL_GRAFICO))
 
 
 def mostrar_comparativo_salarios(tabla):
@@ -196,12 +259,11 @@ def mostrar_comparativo_salarios(tabla):
 
     resumen = datos[["restaurante", campo]].rename(
         columns={"restaurante": "Restaurante", campo: "Salario mensual (Gs.)"})
-    st.dataframe(
-        resumen, hide_index=True,
-        column_config={"Salario mensual (Gs.)": st.column_config.NumberColumn(format="%d")},
-    )
+    salario = resumen["Salario mensual (Gs.)"]
+    st.dataframe(resumen.assign(**{"Salario mensual (Gs.)": salario.map(gs, na_action="ignore")}),
+                 hide_index=True)
     grafico = resumen.dropna(subset=["Salario mensual (Gs.)"])
-    st.bar_chart(grafico, x="Restaurante", y="Salario mensual (Gs.)")
+    grafico_por_local(grafico, "Salario mensual (Gs.)")
     faltantes = resumen.loc[resumen["Salario mensual (Gs.)"].isna(), "Restaurante"]
     if not faltantes.empty:
         st.caption("Sin datos para esta selección: " + ", ".join(faltantes))
@@ -489,7 +551,8 @@ elif pagina == "Mozo":
     for comanda in listas:
         with st.container(border=True):
             c1, c2 = st.columns([4, 1], vertical_alignment="center")
-            c1.markdown(f"🟢 **Comanda #{comanda.numero} · Mesa {comanda.mesa}**  \n{detalle(comanda, carta)}")
+            c1.success(f"Lista para entregar · Comanda #{comanda.numero} · Mesa {comanda.mesa}")
+            c1.write(detalle(comanda, carta))
             if c2.button("Entregar", key=f"entregar_{comanda.numero}", use_container_width=True):
                 mozo.cambiar_estado(comanda, ENTREGADA)
                 avisar("ok", f"Comanda #{comanda.numero} entregada en la mesa {comanda.mesa}.")
@@ -511,9 +574,9 @@ elif pagina == "Cocina":
                 encabezado = "⭐ Siguiente en salir · " + encabezado
             c1.markdown(encabezado)
             if espera >= LIMITE_DEMORA:
-                c1.error(f"DEMORADA: {espera} min de espera")
+                c1.error(f"Demorada · {espera} min de espera")
             else:
-                c1.caption(f"Espera: {espera} min")
+                c1.warning(f"En preparación · {espera} min de espera")
             for item in comanda.items:
                 producto = carta.obtener(item["codigo"])
                 c1.write(f"{item['cantidad']} × {producto.nombre if producto else item['codigo']}"
@@ -570,7 +633,8 @@ elif pagina == "Caja":
 
 
 elif pagina == "Reportes":
-    st.title("Platos más vendidos")
+    st.title("Reportes")
+    st.subheader("Platos más vendidos")
     periodo = st.radio("Período", ["Hoy", "Últimos 7 días"], horizontal=True)
     ahora = datetime.now()
     desde = ahora.replace(hour=0, minute=0, second=0, microsecond=0)
@@ -583,7 +647,7 @@ elif pagina == "Reportes":
         mas_vendido = vendidos.iloc[0]
         st.metric("El más pedido", mas_vendido["plato"])
         st.caption(f"{mas_vendido['cantidad']} unidades vendidas")
-        grafico = alt.Chart(vendidos).mark_bar(color="#C8553D").encode(
+        grafico = alt.Chart(vendidos).mark_bar(color=AZUL_GRAFICO).encode(
             x=alt.X("cantidad:Q", title="Unidades vendidas"),
             y=alt.Y("plato:N", sort="-x", title=None,
                     axis=alt.Axis(labelLimit=220, labelFontSize=14)),
@@ -598,13 +662,13 @@ elif pagina == "Datasets":
     st.title("Datasets")
     carpeta = Path(__file__).resolve().parent / "datasets"
     archivos = sorted(carpeta.glob("*.csv"))
-    archivo = st.file_uploader("Cargar CSV para esta sesion", type=["csv"])
+    archivo = st.file_uploader("Cargar CSV para esta sesión", type=["csv"])
     if archivo is None and archivos:
-        archivo = st.selectbox("CSV de la carpeta datasets", archivos,
+        archivo = st.selectbox("Archivo de datos", archivos,
                                format_func=lambda ruta: ruta.name)
 
     if archivo is None:
-        st.info("Agrega un CSV a la carpeta datasets o cargalo desde esta pantalla.")
+        st.info("Agregá un CSV a la carpeta datasets o cargalo desde esta pantalla.")
     else:
         separador = st.selectbox("Separador del CSV", [",", ";"])
         try:
@@ -612,16 +676,36 @@ elif pagina == "Datasets":
                                 decimal="," if separador == ";" else ".",
                                 encoding="utf-8-sig")
         except (pd.errors.EmptyDataError, pd.errors.ParserError, UnicodeDecodeError, OSError):
-            st.error("Verifica que el CSV tenga datos, el separador correcto y formato UTF-8.")
+            st.error("Verificá que el CSV tenga datos, el separador correcto y formato UTF-8.")
         else:
             if archivo.name == "restaurantes_referencia_simulados.csv":
-                st.info("Datos simulados para practicar el analisis.")
+                st.info("Datos simulados para practicar el análisis.")
             if not mostrar_panel_desperdicio(tabla):
-                st.dataframe(tabla)
+                vista = tabla.copy()
+                for campo in vista.columns:
+                    if campo.endswith("_gs"):
+                        vista[campo] = pd.to_numeric(vista[campo], errors="coerce").map(
+                            gs, na_action="ignore")
+                st.dataframe(
+                    vista.rename(columns={
+                        "restaurante": "Local",
+                        "dia": "Día",
+                        "categoria": "Categoría",
+                        "presentacion": "Presentación",
+                        "precio_gs": "Precio (Gs.)",
+                        "precio_promedio_gs": "Precio promedio (Gs.)",
+                        "precio_minimo_gs": "Precio mínimo (Gs.)",
+                        "precio_maximo_gs": "Precio máximo (Gs.)",
+                        "salario_real_gs": "Salario confirmado (Gs.)",
+                        "salario_simulado_gs": "Salario simulado (Gs.)",
+                        "horas_atencion_publicadas": "Horas de atención",
+                    }),
+                    hide_index=True,
+                )
                 if not mostrar_graficos_datasets(tabla):
                     numericas = tabla.select_dtypes(include="number")
                     if not numericas.empty:
-                        st.subheader("Resumen numerico")
+                        st.subheader("Resumen numérico")
                         st.dataframe(numericas.describe().T)
                         columna = st.selectbox("Columna para graficar", numericas.columns)
-                        st.bar_chart(tabla, y=columna)
+                        st.bar_chart(tabla, y=columna, color=AZUL_GRAFICO)
