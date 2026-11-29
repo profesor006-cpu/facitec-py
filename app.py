@@ -5,8 +5,10 @@ las dos se pueden usar al mismo tiempo: lo que se carga en una aparece en la otr
 
 Se ejecuta con:  py -m streamlit run app.py
 """
+import base64
 import re
 from datetime import datetime, timedelta
+from pathlib import Path
 from types import SimpleNamespace
 
 import altair as alt
@@ -14,7 +16,8 @@ import pandas as pd
 import streamlit as st
 
 from main import siguiente_paso
-from modulos.base_datos import (cargar_mesas, clientes_de_hoy, guardar_mesas, listar_mozos,
+from modulos.base_datos import (asignar_mesa_cliente, cargar_mesas, clientes_de_hoy,
+                                clientes_sin_mesa_hoy, guardar_mesas, listar_mozos,
                                 platos_vendidos_desde, registrar_cliente, registrar_mozo,
                                 ventas_desde)
 from modulos.caja import IVA, calcular_cuenta, cerrar_cuenta
@@ -34,6 +37,41 @@ COLORES_LOCALES = {
     "El Artesano": "#8B5CF6",
     "Drei Schritte": "#0F8B80",
 }
+LOGO_KARUTECH = (
+    Path(__file__).resolve().parent
+    / "assets"
+    / "Logo_KaruTech_ladrillos_terracota_y_llama_naranja.png"
+)
+ICONOS_MODULOS = {
+    "Inicio": "inicio.png",
+    "Clientes": "clientes.png",
+    "Mesas": "mesas.png",
+    "Menú": "menu.png",
+    "Mozo": "mozo.png",
+    "Cocina": "cocina.png",
+    "Caja": "caja.png",
+    "Reportes": "reportes.png",
+    "Datasets": "datasets.png",
+}
+
+
+def ruta_icono_modulo(modulo):
+    return Path(__file__).resolve().parent / "assets" / "sidebar" / ICONOS_MODULOS[modulo]
+
+
+def formatear_modulo(modulo):
+    contenido = base64.b64encode(ruta_icono_modulo(modulo).read_bytes()).decode("ascii")
+    return f"![{modulo}](data:image/png;base64,{contenido}) {modulo}"
+
+
+def mostrar_titulo_modulo(texto, modulo):
+    contenido = base64.b64encode(ruta_icono_modulo(modulo).read_bytes()).decode("ascii")
+    st.markdown(
+        f'<h1>{texto} <img src="data:image/png;base64,{contenido}" '
+        f'alt="Icono de {modulo}" style="width:40px;height:40px;object-fit:contain;'
+        'vertical-align:middle;display:inline-block"></h1>',
+        unsafe_allow_html=True,
+    )
 
 
 def escala_locales(locales):
@@ -57,37 +95,99 @@ def grafico_por_local(tabla, medida):
 
 st.set_page_config(page_title="KaruTech", page_icon="🍽️", layout="wide")
 
+
 st.markdown("""
 <style>
+    .block-container {
+        padding-top: 1.8rem;
+        padding-bottom: 3rem;
+        max-width: 1500px;
+    }
+
+    h1, h2, h3 {
+        color: #30251A;
+        font-weight: 700;
+    }
+
     [data-testid="stMetric"] {
         background: #FFFFFF;
         border: 1px solid #D8CBBB;
-        border-radius: 0.85rem;
-        padding: 0.9rem 1rem;
+        border-radius: 15px;
+        padding: 1.2rem;
+        box-shadow: 0 3px 10px rgba(48, 37, 26, 0.05);
+        transition: all 0.2s ease;
     }
+
+    [data-testid="stMetric"]:hover {
+        border-color: #C9A45B;
+        box-shadow: 0 5px 15px rgba(48, 37, 26, 0.09);
+        transform: translateY(-2px);
+    }
+
+    [data-testid="stMetricLabel"] {
+        color: #776B5D;
+        font-weight: 600;
+    }
+
+    [data-testid="stMetricValue"] {
+        color: #30251A;
+        font-weight: 750;
+    }
+
+    [data-testid="stSidebar"] {
+        border-right: 1px solid #D8CBBB;
+    }
+
     [data-testid="stSidebar"] [role="radiogroup"] label {
-        border-radius: 0.55rem;
-        padding: 0.35rem 0.55rem;
+        border-radius: 10px;
+        padding: 0.5rem 0.7rem;
+        line-height: 1.6;
     }
+
+    [data-testid="stSidebar"] [role="radiogroup"] label img {
+        width: 24px;
+        height: 24px;
+        max-height: none;
+        object-fit: contain;
+        vertical-align: middle;
+    }
+
     [data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) {
         background: #F2D9A6;
-        font-weight: 650;
+        font-weight: 700;
     }
+
     button[data-testid$="Primary"]:not(:disabled) {
         background: #E7BC56;
-        border-color: #9C6C24;
+        border: 1px solid #9C6C24;
         color: #30251A;
+        border-radius: 10px;
+        font-weight: 650;
     }
+
     button[data-testid$="Primary"]:hover:not(:disabled) {
         background: #F0CF83;
         color: #30251A;
     }
+
     button[data-testid$="Primary"]:focus-visible {
         outline: 2px solid #875813;
         outline-offset: 2px;
     }
+
+    [data-testid="stDataFrame"],
+    [data-testid="stTable"] {
+        border: 1px solid #D8CBBB;
+        border-radius: 12px;
+        overflow: hidden;
+    }
+
+    hr {
+        border-color: #E5DCCF;
+    }
 </style>
 """, unsafe_allow_html=True)
+
 
 
 
@@ -326,63 +426,215 @@ carta = Carta()
 mesas = cargar_mesas()
 registro = Mozo("Sistema")
 
-st.sidebar.title("🍽️ KaruTech")
+st.logo(str(LOGO_KARUTECH), size="large")
 st.sidebar.caption("De la mesa a la caja")
 # El mozo elegido se guarda en la sesion y no en el campo, asi no se pierde al cambiar de pagina
 st.session_state.setdefault("mozo_actual", None)
-pagina = st.sidebar.radio("Módulo", ["Inicio", "Clientes", "Mesas", "Menú", "Mozo",
-                                     "Cocina", "Caja", "Reportes", "Datasets"])
+modulos_sidebar = ["Inicio", "Clientes", "Mesas", "Menú", "Mozo",
+                   "Cocina", "Caja", "Reportes", "Datasets"]
+pagina = st.sidebar.radio(
+    "Módulo",
+    modulos_sidebar,
+    format_func=formatear_modulo,
+)
 if st.session_state.mozo_actual:
     st.sidebar.success(f"Mozo en turno: {st.session_state.mozo_actual}")
 mostrar_aviso()
 
 
+
 if pagina == "Inicio":
-    st.title("Resumen del restaurante")
-    st.info("**Siguiente paso:** " + siguiente_paso(SimpleNamespace(mesas=mesas, carta=carta)))
-
+    # Datos actuales del restaurante
     hoy = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
-    libres = sum(1 for m in mesas.values() if m.estado == "Libre")
-    c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Mesas libres", f"{libres} de {len(mesas)}")
-    c2.metric("En cocina", len(registro.por_estado(EN_PREPARACION)))
-    c3.metric("Listas para entregar", len(registro.por_estado(LISTA)))
-    c4.metric("Ventas de hoy", gs(sum(v["total"] for v in ventas_desde(hoy))))
 
-    izquierda, derecha = st.columns(2)
+    libres = sum(1 for m in mesas.values() if m.estado == "Libre")
+    ocupadas = sum(1 for m in mesas.values() if m.estado != "Libre")
+
+    en_cocina = len(registro.por_estado(EN_PREPARACION))
+    listas = len(registro.por_estado(LISTA))
+
+    ventas_hoy = sum(v["total"] for v in ventas_desde(hoy))
+
+    activas = [
+        c for c in registro.comandas
+        if c.estado != COBRADA
+    ]
+
+    # Encabezado de bienvenida
+    logo_inicio, bienvenida = st.columns([1, 3], vertical_alignment="center")
+    with logo_inicio:
+        st.image(str(LOGO_KARUTECH), width=260, alt="Logotipo oficial de KaruTech")
+    with bienvenida:
+        mostrar_titulo_modulo("¡Bienvenido!", "Inicio")
+        st.caption(
+            "Panel de administración · Gestioná tu restaurante "
+            "desde un solo lugar."
+        )
+
+    st.divider()
+
+    # Próximo paso recomendado
+    with st.container(border=True):
+        st.markdown("### 💡 Recomendación del sistema")
+        st.info(
+            siguiente_paso(
+                SimpleNamespace(mesas=mesas, carta=carta)
+            )
+        )
+
+    # Indicadores principales
+    st.markdown("### 📊 Resumen del restaurante")
+
+    c1, c2, c3, c4 = st.columns(4)
+
+    c1.metric(
+        "Mesas disponibles",
+        f"{libres} / {len(mesas)}",
+        help="Cantidad de mesas que están libres."
+    )
+
+    c2.metric(
+        "En preparación",
+        en_cocina,
+        help="Comandas que están siendo preparadas."
+    )
+
+    c3.metric(
+        "Listas para entregar",
+        listas,
+        help="Comandas terminadas por la cocina."
+    )
+
+    c4.metric(
+        "Ventas de hoy",
+        gs(ventas_hoy),
+        help="Total de ventas registradas desde hoy."
+    )
+
+    st.divider()
+
+    # Información operativa
+    st.markdown("### 🍴 Actividad del restaurante")
+
+    izquierda, derecha = st.columns(2, gap="large")
+
+    # Estado de las mesas
     with izquierda:
-        st.subheader("Mesas")
-        if not mesas:
-            st.caption("Todavía no hay mesas registradas.")
-        for mesa in mesas.values():
-            color = "🟢" if mesa.estado == "Libre" else "🔴"
-            st.write(f"{color} Mesa {mesa.numero} · {mesa.capacidad} personas · {mesa.estado}")
+        with st.container(border=True):
+            st.markdown("#### 🪑 Estado de las mesas")
+
+            m1, m2 = st.columns(2)
+            m1.metric("Libres", libres)
+            m2.metric("Ocupadas", ocupadas)
+
+            if mesas:
+                tabla_mesas = pd.DataFrame([
+                    {
+                        "Mesa": f"Mesa {m.numero}",
+                        "Capacidad": f"{m.capacidad} personas",
+                        "Estado": (
+                            "🟢 Libre"
+                            if m.estado == "Libre"
+                            else "🔴 Ocupada"
+                        )
+                    }
+                    for m in mesas.values()
+                ])
+
+                st.dataframe(
+                    tabla_mesas,
+                    hide_index=True,
+                    use_container_width=True
+                )
+            else:
+                st.info("Todavía no hay mesas registradas.")
+
+    # Comandas activas
     with derecha:
-        st.subheader("Comandas en curso")
-        activas = [c for c in registro.comandas if c.estado not in (COBRADA,)]
-        if not activas:
-            st.caption("No hay comandas en curso.")
-        for c in activas:
-            st.write(f"{ICONOS[c.estado]} #{c.numero} · Mesa {c.mesa} · {c.estado}")
+        with st.container(border=True):
+            st.markdown("#### 📋 Comandas en curso")
+
+            st.metric("Total de comandas activas", len(activas))
+
+            if activas:
+                tabla_comandas = pd.DataFrame([
+                    {
+                        "Comanda": f"#{c.numero}",
+                        "Mesa": f"Mesa {c.mesa}",
+                        "Estado": f"{ICONOS[c.estado]} {c.estado}"
+                    }
+                    for c in activas
+                ])
+
+                st.dataframe(
+                    tabla_comandas,
+                    hide_index=True,
+                    use_container_width=True
+                )
+            else:
+                st.success("No hay comandas pendientes.")
+
+    st.divider()
+
+    # Información adicional
+    st.markdown("### 📌 Estado operativo")
+
+    a, b, c = st.columns(3)
+
+    a.metric(
+        "Total de mesas",
+        len(mesas)
+    )
+
+    b.metric(
+        "Comandas en curso",
+        len(activas)
+    )
+
+    c.metric(
+        "Mozo en turno",
+        st.session_state.mozo_actual or "Sin asignar"
+    )
+
+    st.caption(
+        f"Última actualización: {datetime.now().strftime('%d/%m/%Y %H:%M:%S')}"
+    )
 
 
 elif pagina == "Clientes":
-    st.title("Clientes")
-    libres = [m.numero for m in mesas.values() if m.estado == "Libre"]
+    mostrar_titulo_modulo("Clientes", "Clientes")
     with st.form("cliente", clear_on_submit=True):
         nombre = st.text_input("Nombre y apellido", placeholder="ej.: Arturo Fleitas")
-        mesa_elegida = st.selectbox("Mesa donde se sienta", ["Sin mesa todavía"] + libres,
-                                    format_func=lambda m: m if isinstance(m, str) else f"Mesa {m}")
         if st.form_submit_button("Registrar cliente", type="primary"):
             nombre = nombre.strip()
             if not 3 <= len(nombre) <= 40 or not NOMBRE_VALIDO.match(nombre):
                 avisar("error", "El nombre tiene que tener entre 3 y 40 letras, sin números.")
-            numero = None if isinstance(mesa_elegida, str) else mesa_elegida
-            if numero:
-                mesas[numero].ocupar()
-                guardar_mesas(mesas)
-            registrar_cliente(nombre, numero)
-            avisar("ok", f"{nombre} registrado" + (f" y sentado en la mesa {numero}." if numero else "."))
+            registrar_cliente(nombre)
+            avisar("ok", f"{nombre} registrado sin asignar una mesa.")
+
+    st.subheader("Asignar mesa")
+    pendientes = clientes_sin_mesa_hoy()
+    libres = [m.numero for m in mesas.values() if m.estado == "Libre"]
+    if pendientes:
+        clientes_por_id = {c["id"]: c for c in pendientes}
+        nombres = {c["id"]: f"{c['nombre']} · {c['llegada'][11:16]} (#{c['id']})"
+                   for c in pendientes}
+        cliente_id = st.selectbox("Cliente de hoy sin mesa", nombres,
+                                  format_func=nombres.get)
+        if libres:
+            numero_mesa = st.selectbox("Mesa disponible", libres,
+                                       format_func=lambda n: f"Mesa {n}")
+            if st.button("Asignar mesa", type="primary"):
+                try:
+                    asignar_mesa_cliente(cliente_id, numero_mesa)
+                except ValueError as exc:
+                    avisar("error", str(exc))
+                nombre_cliente = clientes_por_id[cliente_id]["nombre"]
+                avisar("ok", f"Mesa {numero_mesa} asignada a {nombre_cliente}.")
+        else:
+            st.info("No hay mesas disponibles. El cliente permanece registrado sin mesa.")
+    else:
+        st.caption("No hay clientes de hoy pendientes de mesa.")
 
     st.subheader("Llegaron hoy")
     clientes = clientes_de_hoy()
@@ -396,7 +648,7 @@ elif pagina == "Clientes":
 
 
 elif pagina == "Mesas":
-    st.title("Mesas")
+    mostrar_titulo_modulo("Mesas", "Mesas")
     with st.expander("Registrar una mesa nueva", expanded=not mesas):
         with st.form("mesa_nueva", clear_on_submit=True):
             c1, c2 = st.columns(2)
@@ -433,7 +685,7 @@ elif pagina == "Mesas":
 
 
 elif pagina == "Menú":
-    st.title("Menú")
+    mostrar_titulo_modulo("Menú", "Menú")
     tab_carta, tab_combo, tab_disponibles = st.tabs(["Carta", "Combo óptimo", "Disponibilidad"])
 
     with tab_carta:
@@ -480,7 +732,7 @@ elif pagina == "Menú":
 
 
 elif pagina == "Mozo":
-    st.title("Mozo")
+    mostrar_titulo_modulo("Mozo", "Mozo")
     plantel = listar_mozos()
     NUEVO = "➕ Registrar un mozo nuevo"
     opciones = plantel + [NUEVO]
@@ -559,7 +811,7 @@ elif pagina == "Mozo":
 
 
 elif pagina == "Cocina":
-    st.title("Cocina")
+    mostrar_titulo_modulo("Cocina", "Cocina")
     st.caption(f"Orden de salida: la comanda más antigua primero. Desde {LIMITE_DEMORA} minutos"
                " de espera se marca como demorada.")
     cocina = Pass(carta)
@@ -588,7 +840,7 @@ elif pagina == "Cocina":
 
 
 elif pagina == "Caja":
-    st.title("Caja")
+    mostrar_titulo_modulo("Caja", "Caja")
     entregadas = registro.por_estado(ENTREGADA)
     if not entregadas:
         st.info("No hay mesas con cuenta para cobrar. Aparecen cuando el mozo entrega la comanda.")
@@ -633,7 +885,7 @@ elif pagina == "Caja":
 
 
 elif pagina == "Reportes":
-    st.title("Reportes")
+    mostrar_titulo_modulo("Reportes", "Reportes")
     st.subheader("Platos más vendidos")
     periodo = st.radio("Período", ["Hoy", "Últimos 7 días"], horizontal=True)
     ahora = datetime.now()
@@ -657,9 +909,7 @@ elif pagina == "Reportes":
                         use_container_width=True)
 
 elif pagina == "Datasets":
-    from pathlib import Path
-
-    st.title("Datasets")
+    mostrar_titulo_modulo("Datasets", "Datasets")
     carpeta = Path(__file__).resolve().parent / "datasets"
     archivos = sorted(carpeta.glob("*.csv"))
     archivo = st.file_uploader("Cargar CSV para esta sesión", type=["csv"])
