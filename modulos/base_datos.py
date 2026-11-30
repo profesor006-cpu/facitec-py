@@ -167,13 +167,26 @@ def clientes_de_hoy():
 
 
 def cliente_de_mesa(numero_mesa):
-    """Nombre del ultimo cliente de hoy que tiene asignada esa mesa, o vacio si no hay."""
+    """Nombre del cliente que esta hoy en esa mesa, o vacio si no hay ninguno.
+
+    Una mesa tambien se puede ocupar sin registrar cliente. Por eso, si el ultimo
+    cliente de la mesa ya pago y la mesa no tiene comandas abiertas, se toma como
+    que ese cliente ya se fue y no se lo sugiere para la ocupacion nueva.
+    """
     hoy = datetime.now().strftime("%Y-%m-%d")
     with conexion() as con:
-        fila = con.execute(
-            "SELECT nombre FROM clientes WHERE mesa = ? AND llegada LIKE ? ORDER BY id DESC LIMIT 1",
-            (numero_mesa, hoy + "%")).fetchone()
-    return fila["nombre"] if fila else ""
+        cliente = con.execute(
+            "SELECT nombre, llegada FROM clientes WHERE mesa = ? AND llegada LIKE ?"
+            " ORDER BY id DESC LIMIT 1", (numero_mesa, hoy + "%")).fetchone()
+        if cliente is None:
+            return ""
+        abierta = con.execute(
+            "SELECT 1 FROM comandas WHERE mesa = ? AND estado NOT IN ('cobrada', 'anulada') LIMIT 1",
+            (numero_mesa,)).fetchone()
+        pago_despues = con.execute(
+            "SELECT 1 FROM ventas WHERE mesa = ? AND fecha > ? LIMIT 1",
+            (numero_mesa, cliente["llegada"])).fetchone()
+    return "" if pago_despues and not abierta else cliente["nombre"]
 
 
 def clientes_sin_mesa_hoy():
