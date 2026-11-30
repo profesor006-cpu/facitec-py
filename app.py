@@ -16,19 +16,21 @@ import pandas as pd
 import streamlit as st
 
 from main import siguiente_paso
-from modulos.base_datos import (asignar_mesa_cliente, cargar_mesas, clientes_de_hoy,
+from modulos.base_datos import (asignar_mesa_cliente, cargar_mesas, cliente_de_mesa, clientes_de_hoy,
                                 clientes_sin_mesa_hoy, guardar_mesas, listar_mozos,
                                 platos_vendidos_desde, registrar_cliente, registrar_mozo,
                                 ventas_desde)
 from modulos.caja import IVA, calcular_cuenta, cerrar_cuenta
 from modulos.menu import Carta
 from modulos.mesa import MAX_CAPACIDAD, MAX_NUMERO_MESA, Mesa
-from modulos.mozo import COBRADA, EN_PREPARACION, ENTREGADA, LISTA, PENDIENTE, Mozo
+from modulos.mozo import (ANULADA, COBRADA, EN_PREPARACION, ENTREGADA, LISTA, PENDIENTE,
+                          Mozo)
 from modulos.pass_ import LIMITE_DEMORA, Pass
 
 # Acepta lo mismo que pedir_texto en la consola, letras, espacios y - ' .
 NOMBRE_VALIDO = re.compile(r"^[A-Za-zÁÉÍÓÚáéíóúÑñÜü' .-]+$")
-ICONOS = {PENDIENTE: "🟡", EN_PREPARACION: "🟠", LISTA: "🟢", ENTREGADA: "🔵", COBRADA: "⚪"}
+ICONOS = {PENDIENTE: "🟡", EN_PREPARACION: "🟠", LISTA: "🟢", ENTREGADA: "🔵", COBRADA: "⚪",
+          ANULADA: "❌"}
 
 AZUL_GRAFICO = "#2563EB"
 COLORES_LOCALES = {
@@ -387,7 +389,7 @@ def mostrar_aviso():
 
 
 def sin_cobrar(mozo, numero_mesa):
-    return any(c.mesa == numero_mesa and c.estado != COBRADA for c in mozo.comandas)
+    return any(c.mesa == numero_mesa and c.estado not in (COBRADA, ANULADA) for c in mozo.comandas)
 
 
 def agregar_plato(mozo, comanda, carta, codigo, cantidad, obs):
@@ -414,8 +416,15 @@ def abrir_comanda(mozo, mesa, clave):
         st.session_state.aviso = ("error", "El nombre puede tener hasta 30 caracteres.")
         return
     comanda = mozo.nueva_comanda(mesa, cliente)
-    st.session_state[clave] = ""
+    st.session_state[clave] = cliente_de_mesa(mesa)
     st.session_state.aviso = ("ok", f"Comanda {comanda.etiqueta()} abierta. Cargue los platos abajo.")
+
+
+def anular_comanda(mozo, comanda):
+    """Anula la comanda y desmarca la confirmacion para que no quede lista para otra."""
+    mozo.cambiar_estado(comanda, ANULADA)
+    st.session_state.confirmar_anular = False
+    st.session_state.aviso = ("ok", f"Comanda {comanda.etiqueta()} anulada. Ya no aparece en cocina ni en caja.")
 
 
 def detalle(comanda, carta):
@@ -465,7 +474,7 @@ if pagina == "Inicio":
 
     activas = [
         c for c in registro.comandas
-        if c.estado != COBRADA
+        if c.estado not in (COBRADA, ANULADA)
     ]
 
     # Encabezado de bienvenida
@@ -779,9 +788,11 @@ elif pagina == "Mozo":
             st.info(f"La mesa {mesa_elegida} ya tiene {len(existentes)} comanda(s) sin cobrar:\n\n"
                     + "\n".join(lineas))
         c1, c2 = st.columns([3, 1], vertical_alignment="bottom")
+        # El campo arranca con el cliente que tiene la mesa; se cambia solo si pide otra persona
         clave = f"cliente_mesa_{mesa_elegida}"
-        st.session_state.setdefault(clave, "")
-        c1.text_input("A nombre de (opcional)", key=clave, placeholder="ej.: Ana, para cobrar por separado")
+        st.session_state.setdefault(clave, cliente_de_mesa(mesa_elegida))
+        c1.text_input("A nombre de", key=clave, placeholder="ej.: Ana, para cobrar por separado",
+                      help="Viene con el cliente de la mesa. Cámbielo si el pedido es de otra persona.")
         c2.button("Abrir otra comanda" if existentes else "Abrir comanda", type="primary",
                   use_container_width=True, on_click=abrir_comanda, args=(mozo, mesa_elegida, clave))
 
@@ -821,6 +832,19 @@ elif pagina == "Mozo":
             if c2.button("Entregar", key=f"entregar_{comanda.numero}", use_container_width=True):
                 mozo.cambiar_estado(comanda, ENTREGADA)
                 avisar("ok", f"Comanda #{comanda.numero} entregada en la mesa {comanda.mesa}.")
+
+    with st.expander("Anular una comanda"):
+        anulables = mozo.anulables()
+        if not anulables:
+            st.caption("No hay comandas para anular. Solo se anulan las que todavía no se entregaron.")
+        else:
+            por_numero = {c.numero: c for c in anulables}
+            numero = st.selectbox("Comanda", list(por_numero), key="anular_comanda",
+                                  format_func=lambda n: f"{por_numero[n].etiqueta()} · {por_numero[n].estado}"
+                                                        f" · {detalle(por_numero[n], carta)}")
+            seguro = st.checkbox("Confirmo que quiero anular esta comanda", key="confirmar_anular")
+            st.button("Anular comanda", disabled=not seguro, on_click=anular_comanda,
+                      args=(mozo, por_numero[numero]))
 
 
 elif pagina == "Cocina":

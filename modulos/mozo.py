@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from modulos.base_datos import conexion, registrar_mozo
+from modulos.base_datos import cliente_de_mesa, conexion, registrar_mozo
 from modulos.entrada import (error, info, limpiar, ok, pausa, pedir,
                              pedir_texto, titulo)
 from modulos.menu import obtener_carta
@@ -13,6 +13,9 @@ EN_PREPARACION = "en preparacion"
 LISTA = "lista"
 ENTREGADA = "entregada"
 COBRADA = "cobrada"
+ANULADA = "anulada"
+# Una comanda se puede anular mientras no se haya servido en la mesa
+ANULABLES = (PENDIENTE, EN_PREPARACION, LISTA)
 
 
 class Comanda:
@@ -138,7 +141,10 @@ class Mozo:
 
     def de_mesa(self, mesa):
         """Comandas de una mesa que todavia no se cobraron, de la mas vieja a la mas nueva."""
-        return [c for c in self.comandas if c.mesa == mesa and c.estado != COBRADA]
+        return [c for c in self.comandas if c.mesa == mesa and c.estado not in (COBRADA, ANULADA)]
+
+    def anulables(self):
+        return [c for c in self.comandas if c.estado in ANULABLES]
 
     def por_estado(self, estado):
         return [c for c in self.comandas if c.estado == estado]
@@ -240,6 +246,7 @@ def menu(restaurante=None, mesas=None):
         print("3. Enviar comanda a la cocina")
         print("4. Entregar comanda lista")
         print("5. Ver todas las comandas")
+        print("6. Anular una comanda")
         print("0. Volver")
         opcion = pedir("Opcion", "escriba el numero y Enter, ej.: 1")
         esperar = True
@@ -283,7 +290,10 @@ def menu(restaurante=None, mesas=None):
                          "todavía no se envió a la cocina, use la opción 2.")
                     continue
 
-            cliente = pedir("A nombre de", "opcional, ej.: Ana; Enter si es de toda la mesa")
+            # Si no se escribe otro nombre, la comanda queda a nombre de quien tiene la mesa
+            titular = cliente_de_mesa(numero)
+            ayuda = f"Enter = {titular}" if titular else "opcional, ej.: Ana; Enter si es de toda la mesa"
+            cliente = pedir("A nombre de", ayuda) or titular
             if len(cliente) > 30:
                 error("El nombre puede tener hasta 30 caracteres.")
                 continue
@@ -320,6 +330,26 @@ def menu(restaurante=None, mesas=None):
                 info("Todavía no hay comandas.")
             for comanda in mozo.comandas:
                 comanda.mostrar_informacion(carta)
+
+        elif opcion == "6":
+            anulables = mozo.anulables()
+            if not anulables:
+                info("No hay comandas para anular. Solo se anulan las que todavía\n"
+                     "no se entregaron en la mesa.")
+                continue
+            for comanda in anulables:
+                print(f"  {comanda.etiqueta()} | {comanda.estado}")
+            texto = pedir("Numero de comanda a anular", "uno de los numeros de arriba")
+            comanda = mozo.buscar(int(texto)) if texto.isdigit() else None
+            if comanda is None or comanda not in anulables:
+                error("Hay que escribir el número de una de las comandas de arriba.")
+                continue
+            comanda.mostrar_informacion(carta)
+            if pedir("¿Anular esta comanda?", "s / n").lower() == "s":
+                mozo.cambiar_estado(comanda, ANULADA)
+                ok(f"Comanda {comanda.etiqueta()} anulada. Ya no aparece en cocina ni en caja.")
+            else:
+                info("La comanda sigue igual.")
 
         elif opcion == "0":
             break   # vuelve al menu principal sin esperar Enter

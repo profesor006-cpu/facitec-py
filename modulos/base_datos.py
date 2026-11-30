@@ -166,6 +166,16 @@ def clientes_de_hoy():
             (hoy + "%",))]
 
 
+def cliente_de_mesa(numero_mesa):
+    """Nombre del ultimo cliente de hoy que tiene asignada esa mesa, o vacio si no hay."""
+    hoy = datetime.now().strftime("%Y-%m-%d")
+    with conexion() as con:
+        fila = con.execute(
+            "SELECT nombre FROM clientes WHERE mesa = ? AND llegada LIKE ? ORDER BY id DESC LIMIT 1",
+            (numero_mesa, hoy + "%")).fetchone()
+    return fila["nombre"] if fila else ""
+
+
 def clientes_sin_mesa_hoy():
     """Devuelve los clientes registrados hoy que todavía no tienen mesa."""
     hoy = datetime.now().strftime("%Y-%m-%d")
