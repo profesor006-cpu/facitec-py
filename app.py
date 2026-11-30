@@ -861,6 +861,14 @@ elif pagina == "Caja":
         con_deuda = sorted({c.mesa for c in entregadas})
         numero = st.selectbox("Mesa a cobrar", con_deuda, format_func=lambda m: f"Mesa {m}")
         comandas_mesa = [c for c in entregadas if c.mesa == numero]
+        # Con varias comandas se elige cuales cobrar, asi cada uno puede pagar lo suyo
+        if len(comandas_mesa) > 1:
+            por_numero = {c.numero: c for c in comandas_mesa}
+            elegidas = st.multiselect(
+                "Comandas a cobrar", list(por_numero), default=list(por_numero), key=f"cobrar_mesa_{numero}",
+                format_func=lambda n: f"{por_numero[n].etiqueta()} · {gs(por_numero[n].calcular_total(carta))}",
+                help="Deje todas para cobrar la mesa junta, o elija solo las de una persona.")
+            comandas_mesa = [por_numero[n] for n in elegidas]
         filas = []
         for c in comandas_mesa:
             for item in c.items:
@@ -871,21 +879,25 @@ elif pagina == "Caja":
                               "Importe": gs(precio * item["cantidad"])})
         st.dataframe(pd.DataFrame(filas), hide_index=True, use_container_width=True)
 
-        # Si la mesa todavia espera algun pedido, se avisa antes de cobrar y liberar la mesa
+        # Si la mesa todavia espera algun pedido se avisa, porque no se va a liberar con este cobro
         en_curso = [c for c in registro.de_mesa(numero) if c.estado != ENTREGADA]
         if en_curso:
             st.warning(f"La mesa {numero} todavía tiene pedidos sin entregar: "
                        + ", ".join(f"{c.etiqueta()} ({c.estado})" for c in en_curso)
-                       + ". Si cobra ahora, la mesa se libera igual.")
+                       + ". La mesa sigue ocupada hasta que se cobren también.")
 
         subtotal, impuesto, total = calcular_cuenta(comandas_mesa, carta)
         c1, c2, c3 = st.columns(3)
         c1.metric("Subtotal", gs(subtotal))
         c2.metric(f"IVA ({IVA:.0%})", gs(impuesto))
         c3.metric("Total a pagar", gs(total))
-        if st.button("Confirmar cobro", type="primary"):
+        if st.button("Confirmar cobro", type="primary", disabled=not comandas_mesa):
             cerrar_cuenta(numero, comandas_mesa, registro, mesas, carta)
             guardar_mesas(mesas)
+            restantes = registro.de_mesa(numero)
+            if restantes:
+                avisar("ok", f"Cobrado {gs(total)}: a la mesa {numero} le quedan {len(restantes)}"
+                             " comanda(s) por cobrar, así que sigue ocupada.")
             avisar("ok", f"Mesa {numero} cobrada ({gs(total)}) y liberada.")
 
     st.subheader("Ventas de hoy")
