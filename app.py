@@ -770,81 +770,101 @@ elif pagina == "Mozo":
                 avisar("ok", f"{nuevo} quedó registrado y en turno.")
     else:
         st.session_state.mozo_actual = elegido
-    mozo = Mozo(st.session_state.mozo_actual or "Sin nombre")
-    disponibles = [p for p in carta.productos.values() if p.disponible]
 
-    st.subheader("Abrir comanda")
-    ocupadas = sorted(m.numero for m in mesas.values() if m.estado == "Ocupada")
-    if not ocupadas:
-        st.caption("No hay mesas ocupadas. Ocupe una en Mesas o Clientes.")
+    if not st.session_state.mozo_actual:
+        st.info("Elija o registre el mozo en turno para empezar a tomar pedidos.")
     else:
-        mesa_elegida = st.selectbox("Mesa", ocupadas, format_func=lambda m: f"Mesa {m}")
-        # Antes de abrir otra comanda se ve lo que la mesa ya pidio, asi dos mozos
-        # no cargan el mismo pedido
-        existentes = mozo.de_mesa(mesa_elegida)
-        if existentes:
-            lineas = [f"- **{c.etiqueta()}** · {ICONOS.get(c.estado, '⚪')} {c.estado} · "
-                      f"Mozo {c.mozo} · {detalle(c, carta)}" for c in existentes]
-            st.info(f"La mesa {mesa_elegida} ya tiene {len(existentes)} comanda(s) sin cobrar:\n\n"
-                    + "\n".join(lineas))
-        c1, c2 = st.columns([3, 1], vertical_alignment="bottom")
-        # El campo arranca con el cliente que tiene la mesa; se cambia solo si pide otra persona
-        clave = f"cliente_mesa_{mesa_elegida}"
-        st.session_state.setdefault(clave, cliente_de_mesa(mesa_elegida))
-        c1.text_input("A nombre de", key=clave, placeholder="ej.: Ana, para cobrar por separado",
-                      help="Viene con el cliente de la mesa. Cámbielo si el pedido es de otra persona.")
-        c2.button("Abrir otra comanda" if existentes else "Abrir comanda", type="primary",
-                  use_container_width=True, on_click=abrir_comanda, args=(mozo, mesa_elegida, clave))
+        mozo = Mozo(st.session_state.mozo_actual)
+        disponibles = [p for p in carta.productos.values() if p.disponible]
+        ocupadas = sorted(m.numero for m in mesas.values() if m.estado == "Ocupada")
+        pendientes = mozo.por_estado(PENDIENTE)
+        listas = mozo.por_estado(LISTA)
 
-    st.subheader("Comandas por cargar")
-    pendientes = mozo.por_estado(PENDIENTE)
-    if not pendientes:
-        st.caption("No hay comandas abiertas.")
-    for comanda in pendientes:
-        with st.container(border=True):
-            st.markdown(f"**Comanda {comanda.etiqueta()}** · {gs(comanda.calcular_total(carta))}")
-            st.caption(detalle(comanda, carta))
-            c1, c2, c3, c4 = st.columns([3, 1, 2, 1.2], vertical_alignment="bottom")
-            codigo = c1.selectbox("Plato", [p.codigo for p in disponibles], key=f"plato_{comanda.numero}",
-                                  format_func=lambda c: f"{c} · {carta.obtener(c).nombre}")
-            # Los valores iniciales van en session_state para que el callback pueda
-            # limpiarlos despues de agregar un plato sin que Streamlit se queje
-            st.session_state.setdefault(f"cant_{comanda.numero}", 1)
-            st.session_state.setdefault(f"obs_{comanda.numero}", "")
-            cantidad = c2.number_input("Cantidad", 1, 20, key=f"cant_{comanda.numero}")
-            obs = c3.text_input("Observación", key=f"obs_{comanda.numero}", placeholder="ej.: sin cebolla")
-            c4.button("Agregar", key=f"agregar_{comanda.numero}", use_container_width=True,
-                      on_click=agregar_plato, args=(mozo, comanda, carta, codigo, cantidad, obs))
-            if st.button("Enviar a cocina", key=f"enviar_{comanda.numero}", type="primary",
-                         disabled=not comanda.items):
-                mozo.cambiar_estado(comanda, EN_PREPARACION)
-                avisar("ok", f"Comanda #{comanda.numero} enviada a la cocina.")
+        # Un resumen arriba para que el mozo vea de un vistazo donde hay algo que hacer
+        c1, c2, c3, c4 = st.columns(4)
+        c1.metric("Mesas ocupadas", len(ocupadas))
+        c2.metric("Por cargar", len(pendientes))
+        c3.metric("En cocina", len(mozo.por_estado(EN_PREPARACION)))
+        c4.metric("Para entregar", len(listas))
 
-    st.subheader("Listas para entregar")
-    listas = mozo.por_estado(LISTA)
-    if not listas:
-        st.caption("La cocina todavía no terminó ninguna comanda.")
-    for comanda in listas:
-        with st.container(border=True):
-            c1, c2 = st.columns([4, 1], vertical_alignment="center")
-            c1.success(f"Lista para entregar · Comanda {comanda.etiqueta()}")
-            c1.write(detalle(comanda, carta))
-            if c2.button("Entregar", key=f"entregar_{comanda.numero}", use_container_width=True):
-                mozo.cambiar_estado(comanda, ENTREGADA)
-                avisar("ok", f"Comanda #{comanda.numero} entregada en la mesa {comanda.mesa}.")
+        tab_pedido, tab_entregar, tab_anular = st.tabs(
+            ["📝 Tomar pedido", f"🍽️ Para entregar ({len(listas)})", "❌ Anular"])
 
-    with st.expander("Anular una comanda"):
-        anulables = mozo.anulables()
-        if not anulables:
-            st.caption("No hay comandas para anular. Solo se anulan las que todavía no se entregaron.")
-        else:
-            por_numero = {c.numero: c for c in anulables}
-            numero = st.selectbox("Comanda", list(por_numero), key="anular_comanda",
-                                  format_func=lambda n: f"{por_numero[n].etiqueta()} · {por_numero[n].estado}"
-                                                        f" · {detalle(por_numero[n], carta)}")
-            seguro = st.checkbox("Confirmo que quiero anular esta comanda", key="confirmar_anular")
-            st.button("Anular comanda", disabled=not seguro, on_click=anular_comanda,
-                      args=(mozo, por_numero[numero]))
+        with tab_pedido:
+            if not ocupadas:
+                st.caption("No hay mesas ocupadas. Ocupe una en Mesas o Clientes.")
+            else:
+                def nombre_mesa(numero):
+                    por_cargar = sum(1 for c in pendientes if c.mesa == numero)
+                    return f"Mesa {numero}" + (f" · {por_cargar} por cargar" if por_cargar else "")
+
+                mesa_elegida = st.selectbox("Mesa", ocupadas, format_func=nombre_mesa)
+                comandas_mesa = mozo.de_mesa(mesa_elegida)
+
+                # Lo que la mesa ya pidio y esta en camino, asi nadie carga dos veces lo mismo
+                en_camino = [c for c in comandas_mesa if c.estado != PENDIENTE]
+                if en_camino:
+                    st.info(f"La mesa {mesa_elegida} ya pidió:\n\n" + "\n".join(
+                        f"- **{c.etiqueta()}** · {ICONOS.get(c.estado, '⚪')} {c.estado} · "
+                        f"Mozo {c.mozo} · {detalle(c, carta)}" for c in en_camino))
+
+                # Las comandas abiertas de la mesa se cargan aca mismo, sin cambiar de lugar
+                for comanda in (c for c in comandas_mesa if c.estado == PENDIENTE):
+                    with st.container(border=True):
+                        st.markdown(f"**Comanda {comanda.etiqueta()}** · {gs(comanda.calcular_total(carta))}")
+                        st.caption(detalle(comanda, carta))
+                        c1, c2, c3, c4 = st.columns([3, 1, 2, 1.2], vertical_alignment="bottom")
+                        codigo = c1.selectbox("Plato", [p.codigo for p in disponibles],
+                                              key=f"plato_{comanda.numero}",
+                                              format_func=lambda c: f"{c} · {carta.obtener(c).nombre}")
+                        # Los valores iniciales van en session_state para que el callback pueda
+                        # limpiarlos despues de agregar un plato sin que Streamlit se queje
+                        st.session_state.setdefault(f"cant_{comanda.numero}", 1)
+                        st.session_state.setdefault(f"obs_{comanda.numero}", "")
+                        cantidad = c2.number_input("Cantidad", 1, 20, key=f"cant_{comanda.numero}")
+                        obs = c3.text_input("Observación", key=f"obs_{comanda.numero}",
+                                            placeholder="ej.: sin cebolla")
+                        c4.button("Agregar", key=f"agregar_{comanda.numero}", use_container_width=True,
+                                  on_click=agregar_plato, args=(mozo, comanda, carta, codigo, cantidad, obs))
+                        if st.button("Enviar a cocina", key=f"enviar_{comanda.numero}", type="primary",
+                                     disabled=not comanda.items):
+                            mozo.cambiar_estado(comanda, EN_PREPARACION)
+                            avisar("ok", f"Comanda {comanda.etiqueta()} enviada a la cocina.")
+
+                st.markdown("**Nueva comanda para esta mesa**" if comandas_mesa else "**Abrir comanda**")
+                c1, c2 = st.columns([3, 1], vertical_alignment="bottom")
+                # El campo arranca con el cliente que tiene la mesa; se cambia solo si pide otra persona
+                clave = f"cliente_mesa_{mesa_elegida}"
+                st.session_state.setdefault(clave, cliente_de_mesa(mesa_elegida))
+                c1.text_input("A nombre de", key=clave, placeholder="ej.: Ana, para cobrar por separado",
+                              help="Viene con el cliente de la mesa. Cámbielo si el pedido es de otra persona.")
+                c2.button("Abrir otra comanda" if comandas_mesa else "Abrir comanda", type="primary",
+                          use_container_width=True, on_click=abrir_comanda, args=(mozo, mesa_elegida, clave))
+
+        with tab_entregar:
+            if not listas:
+                st.caption("La cocina todavía no terminó ninguna comanda.")
+            for comanda in listas:
+                with st.container(border=True):
+                    c1, c2 = st.columns([4, 1], vertical_alignment="center")
+                    c1.success(f"Lista para entregar · Comanda {comanda.etiqueta()}")
+                    c1.write(detalle(comanda, carta))
+                    if c2.button("Entregar", key=f"entregar_{comanda.numero}", use_container_width=True):
+                        mozo.cambiar_estado(comanda, ENTREGADA)
+                        avisar("ok", f"Comanda {comanda.etiqueta()} entregada.")
+
+        with tab_anular:
+            anulables = mozo.anulables()
+            if not anulables:
+                st.caption("No hay comandas para anular. Solo se anulan las que todavía no se entregaron.")
+            else:
+                por_numero = {c.numero: c for c in anulables}
+                numero = st.selectbox("Comanda", list(por_numero), key="anular_comanda",
+                                      format_func=lambda n: f"{por_numero[n].etiqueta()} · "
+                                                            f"{por_numero[n].estado} · {detalle(por_numero[n], carta)}")
+                seguro = st.checkbox("Confirmo que quiero anular esta comanda", key="confirmar_anular")
+                st.button("Anular comanda", disabled=not seguro, on_click=anular_comanda,
+                          args=(mozo, por_numero[numero]))
 
 
 elif pagina == "Cocina":
