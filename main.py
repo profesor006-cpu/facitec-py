@@ -7,7 +7,8 @@ La portada visual la dibuja modulos/interfaz.py; aqui solo se decide que hacer."
 from modulos import caja, cliente, mesa, mozo
 from modulos import menu as carta_menu
 from modulos import pass_ as pase
-from modulos.base_datos import cargar_mesas, guardar_mesas
+from modulos.base_datos import (cargar_mesas, clientes_sin_mesa_hoy,
+                                guardar_mesas)
 from modulos.entrada import (aviso, info, limpiar, pausa, pedir, pintar, titulo)
 from modulos.menu import Carta
 from modulos.mozo import EN_PREPARACION, LISTA, PENDIENTE, ENTREGADA, Mozo
@@ -54,8 +55,8 @@ def mostrar_guia():
     print("\nEl sistema sigue el recorrido de un cliente en el restaurante:\n")
     pasos = [
         ("2. Gestión de Mesas", "Registre las mesas del local (una sola vez)."),
-        ("1. Cliente", "Llega un cliente: registre su nombre."),
-        ("2. Gestión de Mesas", "Ocupe la mesa donde se sienta."),
+        ("1. Cliente", "Registre al cliente, aunque no haya mesas disponibles."),
+        ("1. Cliente", "Cuando haya una mesa libre, asígnesela al cliente."),
         ("4. Mozo", "Abra la comanda, cargue los platos y enviela a cocina."),
         ("5. Pass", "La cocina prepara el pedido y lo marca como listo."),
         ("4. Mozo", "Entregue en la mesa la comanda lista."),
@@ -80,6 +81,8 @@ def siguiente_paso(restaurante):
     abiertas = len(comandas.por_estado(PENDIENTE))
     mesas = restaurante.mesas
     ocupadas = [m for m in mesas.values() if m.estado == "Ocupada"]
+    libres = [m for m in mesas.values() if m.estado == "Libre"]
+    clientes_pendientes = clientes_sin_mesa_hoy()
     entregadas = len(comandas.por_estado(ENTREGADA))
 
     if entregadas:
@@ -94,11 +97,17 @@ def siguiente_paso(restaurante):
     if abiertas:
         return (f"Hay {abiertas} comanda(s) sin enviar. Entre a 4. Mozo y elija"
                 " 'Enviar comanda a la cocina'.")
+    if clientes_pendientes and libres:
+        return (f"Hay {len(clientes_pendientes)} cliente(s) de hoy sin mesa y "
+                f"{len(libres)} mesa(s) libre(s). Entre a 1. Cliente para asignar una.")
+    if clientes_pendientes:
+        return (f"Hay {len(clientes_pendientes)} cliente(s) de hoy sin mesa. "
+                "Registre una mesa o libere una; luego asígnela desde 1. Cliente.")
     if not mesas:
         return "Empiece por 2. Gestión de Mesas y registre las mesas del local."
     if not ocupadas:
-        return ("Cuando llegue un cliente: registrelo en 1. Cliente y ocupe"
-                " una mesa en 2. Gestión de Mesas.")
+        return ("Cuando llegue un cliente: registrelo y asígnele una mesa libre"
+                " desde 1. Cliente.")
     return ("Hay mesas ocupadas. Tome el pedido en 4. Mozo ('Abrir comanda');"
             " si ya terminaron, libere la mesa en 2. Gestión de Mesas.")
 
