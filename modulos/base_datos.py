@@ -36,7 +36,8 @@ CREATE TABLE IF NOT EXISTS comandas (
     mesa   INTEGER NOT NULL,
     mozo   TEXT NOT NULL,
     hora   TEXT NOT NULL,
-    estado TEXT NOT NULL
+    estado TEXT NOT NULL,
+    cliente TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS items (
     id       INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -75,12 +76,21 @@ def conexion():
     try:
         con.execute("PRAGMA foreign_keys = ON")
         con.executescript(ESQUEMA)
+        _actualizar_esquema(con)
         if nueva:
             _importar_json(con)
         with con:
             yield con
     finally:
         con.close()
+
+
+def _actualizar_esquema(con):
+    """Agrega a una base ya creada las columnas que se sumaron despues."""
+    columnas = {fila["name"] for fila in con.execute("PRAGMA table_info(comandas)")}
+    if "cliente" not in columnas:
+        con.execute("ALTER TABLE comandas ADD COLUMN cliente TEXT NOT NULL DEFAULT ''")
+        con.commit()
 
 
 def _importar_json(con):

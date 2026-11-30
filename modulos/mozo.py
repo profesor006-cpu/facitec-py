@@ -17,10 +17,12 @@ COBRADA = "cobrada"
 
 class Comanda:
 
-    def __init__(self, numero, mesa, mozo):
+    def __init__(self, numero, mesa, mozo, cliente=""):
         self.numero = numero
         self.mesa = mesa
         self.mozo = mozo
+        # Nombre opcional de quien hizo el pedido, sirve cuando la mesa paga por separado
+        self.cliente = cliente
         self.hora = datetime.now()
         self.items = []
         self.estado = PENDIENTE
@@ -44,8 +46,13 @@ class Comanda:
     def minutos_de_espera(self):
         return int((datetime.now() - self.hora).total_seconds() // 60)
 
+    def etiqueta(self):
+        """Texto corto para identificar la comanda, con el cliente si lo tiene."""
+        texto = f"#{self.numero} Mesa {self.mesa}"
+        return f"{texto} ({self.cliente})" if self.cliente else texto
+
     def mostrar_informacion(self, carta):
-        print(f"\n  Comanda #{self.numero} | Mesa {self.mesa} | Mozo: {self.mozo}")
+        print(f"\n  Comanda {self.etiqueta()} | Mozo: {self.mozo}")
         print(f"  {self.estado} | espera {self.minutos_de_espera()} min")
         for item in self.items:
             producto = carta.obtener(item["codigo"])
@@ -58,11 +65,11 @@ class Comanda:
     def a_diccionario(self):
         return {"numero": self.numero, "mesa": self.mesa, "mozo": self.mozo,
                 "hora": self.hora.strftime(FORMATO_HORA),
-                "items": self.items, "estado": self.estado}
+                "items": self.items, "estado": self.estado, "cliente": self.cliente}
 
     @staticmethod
     def desde_diccionario(datos):
-        comanda = Comanda(datos["numero"], datos["mesa"], datos["mozo"])
+        comanda = Comanda(datos["numero"], datos["mesa"], datos["mozo"], datos.get("cliente", ""))
         # La hora viaja como texto en el JSON y hay que volver a convertirla a fecha
         comanda.hora = datetime.strptime(datos["hora"], FORMATO_HORA)
         comanda.items = datos["items"]
@@ -80,7 +87,7 @@ class Mozo:
     def cargar(self):
         """Lee de la base todas las comandas con sus platos."""
         with conexion() as con:
-            filas = con.execute("SELECT numero, mesa, mozo, hora, estado FROM comandas"
+            filas = con.execute("SELECT numero, mesa, mozo, hora, estado, cliente FROM comandas"
                                 " ORDER BY numero").fetchall()
             platos = con.execute("SELECT comanda, codigo, cantidad, obs FROM items"
                                  " ORDER BY id").fetchall()
@@ -100,22 +107,24 @@ class Mozo:
             for c in comandas:
                 datos = c.a_diccionario()
                 con.execute(
-                    """INSERT INTO comandas (numero, mesa, mozo, hora, estado) VALUES (?, ?, ?, ?, ?)
+                    """INSERT INTO comandas (numero, mesa, mozo, hora, estado, cliente)
+                       VALUES (?, ?, ?, ?, ?, ?)
                        ON CONFLICT(numero) DO UPDATE SET mesa = excluded.mesa, mozo = excluded.mozo,
-                           hora = excluded.hora, estado = excluded.estado""",
-                    (datos["numero"], datos["mesa"], datos["mozo"], datos["hora"], datos["estado"]))
+                           hora = excluded.hora, estado = excluded.estado, cliente = excluded.cliente""",
+                    (datos["numero"], datos["mesa"], datos["mozo"], datos["hora"], datos["estado"],
+                     datos["cliente"]))
                 # Los platos de la comanda se reemplazan enteros por la version actual
                 con.execute("DELETE FROM items WHERE comanda = ?", (c.numero,))
                 con.executemany(
                     "INSERT INTO items (comanda, codigo, cantidad, obs) VALUES (?, ?, ?, ?)",
                     [(c.numero, i["codigo"], i["cantidad"], i["obs"]) for i in c.items])
 
-    def nueva_comanda(self, mesa):
+    def nueva_comanda(self, mesa, cliente=""):
         # El numero sale de la base y no de la lista en memoria, por si otro modulo
         # o la interfaz web abrio una comanda mientras tanto
         with conexion() as con:
             ultimo = con.execute("SELECT COALESCE(MAX(numero), 0) FROM comandas").fetchone()[0]
-        comanda = Comanda(ultimo + 1, mesa, self.nombre)
+        comanda = Comanda(ultimo + 1, mesa, self.nombre, cliente.strip())
         self.comandas.append(comanda)
         self.guardar(comanda)
         return comanda
@@ -126,6 +135,10 @@ class Mozo:
             if comanda.numero == numero:
                 return comanda
         return None
+
+    def de_mesa(self, mesa):
+        """Comandas de una mesa que todavia no se cobraron, de la mas vieja a la mas nueva."""
+        return [c for c in self.comandas if c.mesa == mesa and c.estado != COBRADA]
 
     def por_estado(self, estado):
         return [c for c in self.comandas if c.estado == estado]
@@ -172,8 +185,7 @@ def elegir_comanda(mozo, estado, carta):
         error(f"No hay comandas en estado '{estado}'.")
         return None
     for comanda in comandas:
-        print(f"  #{comanda.numero} Mesa {comanda.mesa}"
-              f" - {comanda.calcular_total(carta):,} Gs.")
+        print(f"  {comanda.etiqueta()} - {comanda.calcular_total(carta):,} Gs.")
     texto = pedir("Numero de comanda", "uno de los numeros de arriba, ej.: 1")
     if not texto.isdigit():
         error("Hay que escribir el número de una de las comandas de arriba,\n"
@@ -194,6 +206,7 @@ def elegir_comanda(mozo, estado, carta):
 AYUDA = [
     "MOZO: abra la comanda de una mesa, cargue los platos y enviela a cocina.",
     "Numero de mesa: una mesa ya registrada y ocupada, por ejemplo  1",
+    "Una mesa puede tener varias comandas, por ejemplo una por persona o un pedido adicional",
     "Codigo del plato: por ejemplo  P1 ; escriba  0  para terminar de cargar",
     "Observacion: texto libre, por ejemplo  sin cebolla  (o Enter si no hay)",
 ]
@@ -257,21 +270,26 @@ def menu(restaurante=None, mesas=None):
                       "el módulo Mesa antes de tomarle el pedido.")
                 continue
 
-            # Cada mesa puede tener una sola comanda activa a la vez, asi que se
-            # revisa si ya hay alguna sin entregar antes de abrir otra
-            comanda_activa = False
-            for comanda_existente in mozo.comandas:
-                if (comanda_existente.mesa == numero
-                        and comanda_existente.estado not in (ENTREGADA, COBRADA)):
-                    comanda_activa = True
-                    break
-            if comanda_activa:
-                error(f"La mesa {numero} ya tiene una comanda sin entregar. Hay que\n"
-                      "entregarla antes de abrir otra, o agregar los platos a esa.")
+            # La mesa puede tener varias comandas, pero antes de abrir otra se
+            # muestran las que ya tiene para que nadie cargue dos veces el mismo pedido
+            existentes = mozo.de_mesa(numero)
+            if existentes:
+                info(f"La mesa {numero} ya tiene estas comandas sin cobrar:")
+                for comanda in existentes:
+                    comanda.mostrar_informacion(carta)
+                respuesta = pedir("¿Abrir otra comanda para esta mesa?", "s / n").lower()
+                if respuesta != "s":
+                    info("No se abrió ninguna comanda. Para sumar platos a una que\n"
+                         "todavía no se envió a la cocina, use la opción 2.")
+                    continue
+
+            cliente = pedir("A nombre de", "opcional, ej.: Ana; Enter si es de toda la mesa")
+            if len(cliente) > 30:
+                error("El nombre puede tener hasta 30 caracteres.")
                 continue
 
-            comanda = mozo.nueva_comanda(numero)
-            ok(f"Comanda #{comanda.numero} abierta.")
+            comanda = mozo.nueva_comanda(numero, cliente)
+            ok(f"Comanda {comanda.etiqueta()} abierta.")
             cargar_items(comanda, carta, mozo)
             comanda.mostrar_informacion(carta)
 

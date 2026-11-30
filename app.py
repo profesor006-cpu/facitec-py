@@ -386,12 +386,6 @@ def mostrar_aviso():
         {"ok": st.success, "error": st.error}.get(tipo, st.info)(texto)
 
 
-def comanda_activa(mozo, numero_mesa):
-    """Una mesa tiene comanda activa mientras no se haya entregado ni cobrado."""
-    return any(c.mesa == numero_mesa and c.estado not in (ENTREGADA, COBRADA)
-               for c in mozo.comandas)
-
-
 def sin_cobrar(mozo, numero_mesa):
     return any(c.mesa == numero_mesa and c.estado != COBRADA for c in mozo.comandas)
 
@@ -408,6 +402,20 @@ def agregar_plato(mozo, comanda, carta, codigo, cantidad, obs):
     st.session_state[f"obs_{comanda.numero}"] = ""
     st.session_state.aviso = ("ok", f"{cantidad} × {carta.obtener(codigo).nombre}"
                                     f" agregado a la comanda #{comanda.numero}.")
+
+
+def abrir_comanda(mozo, mesa, clave):
+    """Abre la comanda y deja vacio el campo del nombre para la siguiente."""
+    cliente = st.session_state[clave].strip()
+    if not st.session_state.mozo_actual:
+        st.session_state.aviso = ("error", "Primero registre o elija el mozo en turno.")
+        return
+    if len(cliente) > 30:
+        st.session_state.aviso = ("error", "El nombre puede tener hasta 30 caracteres.")
+        return
+    comanda = mozo.nueva_comanda(mesa, cliente)
+    st.session_state[clave] = ""
+    st.session_state.aviso = ("ok", f"Comanda {comanda.etiqueta()} abierta. Cargue los platos abajo.")
 
 
 def detalle(comanda, carta):
@@ -757,19 +765,25 @@ elif pagina == "Mozo":
     disponibles = [p for p in carta.productos.values() if p.disponible]
 
     st.subheader("Abrir comanda")
-    para_atender = [m.numero for m in mesas.values()
-                    if m.estado == "Ocupada" and not comanda_activa(mozo, m.numero)]
-    if not para_atender:
-        st.caption("No hay mesas ocupadas esperando pedido. Ocupe una en Mesas o Clientes.")
+    ocupadas = sorted(m.numero for m in mesas.values() if m.estado == "Ocupada")
+    if not ocupadas:
+        st.caption("No hay mesas ocupadas. Ocupe una en Mesas o Clientes.")
     else:
+        mesa_elegida = st.selectbox("Mesa", ocupadas, format_func=lambda m: f"Mesa {m}")
+        # Antes de abrir otra comanda se ve lo que la mesa ya pidio, asi dos mozos
+        # no cargan el mismo pedido
+        existentes = mozo.de_mesa(mesa_elegida)
+        if existentes:
+            lineas = [f"- **{c.etiqueta()}** · {ICONOS.get(c.estado, '⚪')} {c.estado} · "
+                      f"Mozo {c.mozo} · {detalle(c, carta)}" for c in existentes]
+            st.info(f"La mesa {mesa_elegida} ya tiene {len(existentes)} comanda(s) sin cobrar:\n\n"
+                    + "\n".join(lineas))
         c1, c2 = st.columns([3, 1], vertical_alignment="bottom")
-        mesa_elegida = c1.selectbox("Mesa", para_atender, format_func=lambda m: f"Mesa {m}")
-        if c2.button("Abrir comanda", type="primary", use_container_width=True):
-            if not st.session_state.mozo_actual:
-                avisar("error", "Primero registre o elija el mozo en turno.")
-            comanda = mozo.nueva_comanda(mesa_elegida)
-            avisar("ok", f"Comanda #{comanda.numero} abierta para la mesa {mesa_elegida}."
-                         " Cargue los platos abajo.")
+        clave = f"cliente_mesa_{mesa_elegida}"
+        st.session_state.setdefault(clave, "")
+        c1.text_input("A nombre de (opcional)", key=clave, placeholder="ej.: Ana, para cobrar por separado")
+        c2.button("Abrir otra comanda" if existentes else "Abrir comanda", type="primary",
+                  use_container_width=True, on_click=abrir_comanda, args=(mozo, mesa_elegida, clave))
 
     st.subheader("Comandas por cargar")
     pendientes = mozo.por_estado(PENDIENTE)
@@ -777,8 +791,7 @@ elif pagina == "Mozo":
         st.caption("No hay comandas abiertas.")
     for comanda in pendientes:
         with st.container(border=True):
-            st.markdown(f"**Comanda #{comanda.numero} · Mesa {comanda.mesa}** · "
-                        f"{gs(comanda.calcular_total(carta))}")
+            st.markdown(f"**Comanda {comanda.etiqueta()}** · {gs(comanda.calcular_total(carta))}")
             st.caption(detalle(comanda, carta))
             c1, c2, c3, c4 = st.columns([3, 1, 2, 1.2], vertical_alignment="bottom")
             codigo = c1.selectbox("Plato", [p.codigo for p in disponibles], key=f"plato_{comanda.numero}",
@@ -803,7 +816,7 @@ elif pagina == "Mozo":
     for comanda in listas:
         with st.container(border=True):
             c1, c2 = st.columns([4, 1], vertical_alignment="center")
-            c1.success(f"Lista para entregar · Comanda #{comanda.numero} · Mesa {comanda.mesa}")
+            c1.success(f"Lista para entregar · Comanda {comanda.etiqueta()}")
             c1.write(detalle(comanda, carta))
             if c2.button("Entregar", key=f"entregar_{comanda.numero}", use_container_width=True):
                 mozo.cambiar_estado(comanda, ENTREGADA)
@@ -821,7 +834,7 @@ elif pagina == "Cocina":
         espera = comanda.minutos_de_espera()
         with st.container(border=True):
             c1, c2 = st.columns([4, 1])
-            encabezado = f"**Comanda #{comanda.numero} · Mesa {comanda.mesa} · Mozo {comanda.mozo}**"
+            encabezado = f"**Comanda {comanda.etiqueta()} · Mozo {comanda.mozo}**"
             if posicion == 0:
                 encabezado = "⭐ Siguiente en salir · " + encabezado
             c1.markdown(encabezado)
@@ -853,10 +866,17 @@ elif pagina == "Caja":
             for item in c.items:
                 producto = carta.obtener(item["codigo"])
                 precio = producto.precio if producto else 0
-                filas.append({"Comanda": f"#{c.numero}", "Plato": producto.nombre if producto else item["codigo"],
+                filas.append({"Comanda": f"#{c.numero} {c.cliente}".strip(), "Plato": producto.nombre if producto else item["codigo"],
                               "Cantidad": item["cantidad"], "Precio": gs(precio),
                               "Importe": gs(precio * item["cantidad"])})
         st.dataframe(pd.DataFrame(filas), hide_index=True, use_container_width=True)
+
+        # Si la mesa todavia espera algun pedido, se avisa antes de cobrar y liberar la mesa
+        en_curso = [c for c in registro.de_mesa(numero) if c.estado != ENTREGADA]
+        if en_curso:
+            st.warning(f"La mesa {numero} todavía tiene pedidos sin entregar: "
+                       + ", ".join(f"{c.etiqueta()} ({c.estado})" for c in en_curso)
+                       + ". Si cobra ahora, la mesa se libera igual.")
 
         subtotal, impuesto, total = calcular_cuenta(comandas_mesa, carta)
         c1, c2, c3 = st.columns(3)
