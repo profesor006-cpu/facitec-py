@@ -36,7 +36,8 @@ CREATE TABLE IF NOT EXISTS comandas (
     mesa   INTEGER NOT NULL,
     mozo   TEXT NOT NULL,
     hora   TEXT NOT NULL,
-    estado TEXT NOT NULL
+    estado TEXT NOT NULL,
+    cliente TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS items (
     id       INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -75,12 +76,21 @@ def conexion():
     try:
         con.execute("PRAGMA foreign_keys = ON")
         con.executescript(ESQUEMA)
+        _actualizar_esquema(con)
         if nueva:
             _importar_json(con)
         with con:
             yield con
     finally:
         con.close()
+
+
+def _actualizar_esquema(con):
+    """Agrega a una base ya creada las columnas que se sumaron despues."""
+    columnas = {fila["name"] for fila in con.execute("PRAGMA table_info(comandas)")}
+    if "cliente" not in columnas:
+        con.execute("ALTER TABLE comandas ADD COLUMN cliente TEXT NOT NULL DEFAULT ''")
+        con.commit()
 
 
 def _importar_json(con):
@@ -154,6 +164,29 @@ def clientes_de_hoy():
         return [dict(f) for f in con.execute(
             "SELECT nombre, mesa, llegada FROM clientes WHERE llegada LIKE ? ORDER BY id DESC",
             (hoy + "%",))]
+
+
+def cliente_de_mesa(numero_mesa):
+    """Nombre del cliente que esta hoy en esa mesa, o vacio si no hay ninguno.
+
+    Una mesa tambien se puede ocupar sin registrar cliente. Por eso, si el ultimo
+    cliente de la mesa ya pago y la mesa no tiene comandas abiertas, se toma como
+    que ese cliente ya se fue y no se lo sugiere para la ocupacion nueva.
+    """
+    hoy = datetime.now().strftime("%Y-%m-%d")
+    with conexion() as con:
+        cliente = con.execute(
+            "SELECT nombre, llegada FROM clientes WHERE mesa = ? AND llegada LIKE ?"
+            " ORDER BY id DESC LIMIT 1", (numero_mesa, hoy + "%")).fetchone()
+        if cliente is None:
+            return ""
+        abierta = con.execute(
+            "SELECT 1 FROM comandas WHERE mesa = ? AND estado NOT IN ('cobrada', 'anulada') LIMIT 1",
+            (numero_mesa,)).fetchone()
+        pago_despues = con.execute(
+            "SELECT 1 FROM ventas WHERE mesa = ? AND fecha > ? LIMIT 1",
+            (numero_mesa, cliente["llegada"])).fetchone()
+    return "" if pago_despues and not abierta else cliente["nombre"]
 
 
 def clientes_sin_mesa_hoy():

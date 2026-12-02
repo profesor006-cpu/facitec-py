@@ -15,19 +15,37 @@ def calcular_cuenta(comandas, carta):
 
 
 def cerrar_cuenta(num_mesa, comandas, registro, mesas, carta):
-    """Marca las comandas como cobradas, libera la mesa y registra la venta.
+    """Cobra las comandas elegidas de una mesa y registra la venta.
 
-    La usan tanto la caja de consola como la interfaz web, asi el cobro se hace
-    siempre de la misma forma.
+    Se puede cobrar toda la mesa junta o solo algunas comandas, cuando cada uno
+    paga lo suyo. La usan la caja de consola y la interfaz web, asi el cobro se
+    hace siempre de la misma forma. Devuelve el total cobrado.
     """
     subtotal, impuesto, total = calcular_cuenta(comandas, carta)
     for c in comandas:
         registro.cambiar_estado(c, COBRADA)
-    # Al cobrar, la mesa vuelve a quedar libre para el proximo cliente
-    if num_mesa in mesas:
+    # La mesa recien se libera cuando ya no le queda ninguna comanda por cobrar
+    if num_mesa in mesas and not registro.de_mesa(num_mesa):
         mesas[num_mesa].liberar()
     registrar_venta(num_mesa, [c.numero for c in comandas], subtotal, impuesto, total)
     return total
+
+
+def elegir_comandas(comandas, texto):
+    """Devuelve las comandas cuyos numeros se escribieron separados por coma.
+
+    Con el texto vacio se eligen todas. Si algun numero no es valido devuelve None.
+    """
+    if not texto:
+        return list(comandas)
+    por_numero = {c.numero: c for c in comandas}
+    elegidas = []
+    for parte in texto.replace(" ", "").split(","):
+        if not parte.isdigit() or int(parte) not in por_numero:
+            return None
+        if por_numero[int(parte)] not in elegidas:
+            elegidas.append(por_numero[int(parte)])
+    return elegidas
 
 
 def gestionar_caja(restaurante):
@@ -95,11 +113,30 @@ def gestionar_caja(restaurante):
                       "Elija una de las mesas indicadas arriba.")
                 continue
 
+            # Si la mesa tiene varias comandas se puede cobrar cada una por separado
+            if len(comandas_mesa) > 1:
+                print("Comandas entregadas de la mesa:")
+                for c in comandas_mesa:
+                    print(f"  {c.etiqueta()} | Gs. {c.calcular_total(restaurante.carta):,.0f}")
+                texto = pedir("Comandas a cobrar", "Enter = todas, o numeros separados por coma, ej.: "
+                              + str(comandas_mesa[0].numero))
+                elegidas = elegir_comandas(comandas_mesa, texto)
+                if elegidas is None:
+                    error("Hay que escribir números de las comandas de arriba, separados\n"
+                          "por coma, o Enter para cobrar todas.")
+                    continue
+                comandas_mesa = elegidas
+
+            en_curso = [c for c in registro.de_mesa(num_mesa) if c.estado != ENTREGADA]
+            if en_curso:
+                aviso(f"La mesa {num_mesa} todavía tiene pedidos sin entregar: "
+                      + ", ".join(c.etiqueta() for c in en_curso))
+
             subtotal, impuesto, total_a_pagar = calcular_cuenta(comandas_mesa, restaurante.carta)
 
             print(f"\n--- TICKET DE PAGO (Mesa {num_mesa}) ---")
             for c in comandas_mesa:
-                print(f"Comanda #{c.numero}:")
+                print(f"Comanda {c.etiqueta()}:")
                 for item in c.items:
                     prod = restaurante.carta.obtener(item["codigo"])
                     nombre = prod.nombre if prod else item["codigo"]
@@ -119,7 +156,12 @@ def gestionar_caja(restaurante):
                 cerrar_cuenta(num_mesa, comandas_mesa, registro,
                               restaurante.mesas, restaurante.carta)
 
-                ok(f"¡Cobro exitoso! Mesa {num_mesa} cobrada y liberada correctamente.")
+                restantes = registro.de_mesa(num_mesa)
+                if restantes:
+                    ok(f"¡Cobro exitoso! A la mesa {num_mesa} le quedan {len(restantes)}"
+                       " comanda(s) por cobrar, así que sigue ocupada.")
+                else:
+                    ok(f"¡Cobro exitoso! Mesa {num_mesa} cobrada y liberada correctamente.")
             else:
                 aviso("Cobro cancelado.")
 
