@@ -15,14 +15,32 @@ INICIALES = {
     "B3": ("Jugo natural", 15000),
 }
 
+# Tipo de comida y forma de guardarla de cada plato, para el analisis de desperdicio
+DETALLES = {
+    "P1": ("Pastas y masas", "Refrigerado"),
+    "P2": ("Minutas", "Refrigerado"),
+    "P3": ("Pastas y masas", "Refrigerado"),
+    "P4": ("Minutas", "Congelado"),
+    "P5": ("Minutas", "Refrigerado"),
+    "P6": ("Comida típica", "Ambiente"),
+    "B1": ("Bebidas", "Ambiente"),
+    "B2": ("Bebidas", "Ambiente"),
+    "B3": ("Bebidas", "Refrigerado"),
+}
+SIN_CATEGORIA = "Sin categoría"
+
 
 class Producto:
 
-    def __init__(self, codigo, nombre, precio, disponible=True):
+    def __init__(self, codigo, nombre, precio, disponible=True, categoria=None, almacenamiento=None):
         self.codigo = codigo
         self.nombre = nombre
         self.precio = precio
         self.disponible = disponible
+        # Si no se indica, se toma de DETALLES; un producto nuevo queda sin categoria
+        categoria_conocida, almacenamiento_conocido = DETALLES.get(codigo, (SIN_CATEGORIA, "Ambiente"))
+        self.categoria = categoria or categoria_conocida
+        self.almacenamiento = almacenamiento or almacenamiento_conocido
 
     def mostrar_informacion(self):
         estado = "" if self.disponible else "  (AGOTADO)"
@@ -39,24 +57,36 @@ class Carta:
         """Lee la carta de la base, o la crea con los productos iniciales la primera vez."""
         with conexion() as con:
             filas = con.execute(
-                "SELECT codigo, nombre, precio, disponible FROM productos ORDER BY rowid").fetchall()
+                "SELECT codigo, nombre, precio, disponible, categoria, almacenamiento"
+                " FROM productos ORDER BY rowid").fetchall()
         if not filas:
             for codigo, (nombre, precio) in INICIALES.items():
                 self.productos[codigo] = Producto(codigo, nombre, precio)
             self.guardar()
             return
+        sin_detalle = False
         for fila in filas:
+            # Una base creada antes de estas columnas trae la categoria vacia y se completa sola
+            categoria = None if fila["categoria"] == SIN_CATEGORIA else fila["categoria"]
+            almacenamiento = None if categoria is None else fila["almacenamiento"]
+            sin_detalle = sin_detalle or categoria is None
             self.productos[fila["codigo"]] = Producto(
-                fila["codigo"], fila["nombre"], fila["precio"], bool(fila["disponible"]))
+                fila["codigo"], fila["nombre"], fila["precio"], bool(fila["disponible"]),
+                categoria, almacenamiento)
+        if sin_detalle:
+            self.guardar()
 
     def guardar(self):
         """Guarda la carta completa; si un producto ya existe, solo se actualiza."""
         with conexion() as con:
             con.executemany(
-                """INSERT INTO productos (codigo, nombre, precio, disponible) VALUES (?, ?, ?, ?)
+                """INSERT INTO productos (codigo, nombre, precio, disponible, categoria, almacenamiento)
+                   VALUES (?, ?, ?, ?, ?, ?)
                    ON CONFLICT(codigo) DO UPDATE SET nombre = excluded.nombre,
-                       precio = excluded.precio, disponible = excluded.disponible""",
-                [(p.codigo, p.nombre, p.precio, int(p.disponible)) for p in self.productos.values()])
+                       precio = excluded.precio, disponible = excluded.disponible,
+                       categoria = excluded.categoria, almacenamiento = excluded.almacenamiento""",
+                [(p.codigo, p.nombre, p.precio, int(p.disponible), p.categoria, p.almacenamiento)
+                 for p in self.productos.values()])
 
     def obtener(self, codigo):
         return self.productos.get(codigo.upper())
