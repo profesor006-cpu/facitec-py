@@ -1,9 +1,13 @@
 """Datos para el análisis de desperdicio.
 
 Todas las pantallas de Análisis piden los datos con datos_analisis(desde, hasta), que
-devuelve una sola tabla con las columnas de COLUMNAS. Si la base todavía no tiene
-registros, se completa con un año de datos simulados para que las pantallas se puedan
-probar; esos registros llevan origen "simulado".
+devuelve una sola tabla con las columnas de COLUMNAS. La primera vez se agrega a la base
+un año de datos simulados para que las pantallas se puedan probar; esos registros llevan
+origen "simulado" y los que registre el sistema llevan origen "real".
+
+La columna desperdicio no es preparado menos vendido. Del sobrante, una parte se aprovecha
+al dia siguiente segun como se guarda el plato (ver SE_TIRA_DEL_SOBRANTE). Por ejemplo,
+si sobran 10 milanesas congeladas se tiran 4, y si sobran 10 sopas paraguayas se tiran las 10.
 
 Para volver a generar el CSV de ejemplo:  py -m modulos.datos_analisis
 """
@@ -14,7 +18,7 @@ from datetime import date, datetime, timedelta
 import pandas as pd
 
 from modulos.base_datos import CARPETA, conexion
-from modulos.menu import Carta
+from modulos.menu import INICIALES, Producto
 
 COLUMNAS = ["fecha", "dia_semana", "franja", "estacion", "tipo_evento", "plato", "categoria",
             "almacenamiento", "preparado", "vendido", "desperdicio", "costo_gs", "motivo", "origen"]
@@ -65,7 +69,9 @@ FACTOR_EVENTO = {
 
 
 # Parte de lo que sobra que igual termina en la basura: lo congelado se guarda para otro dia,
-# lo refrigerado dura un poco y lo que queda a temperatura ambiente se tira entero
+# lo refrigerado dura un poco y lo que queda a temperatura ambiente se tira entero.
+# Con esto, un dia que sobran 10 porciones se tiran 4 si son congeladas, 7 si son
+# refrigeradas y 10 si quedaron a temperatura ambiente.
 SE_TIRA_DEL_SOBRANTE = {"Congelado": 0.35, "Refrigerado": 0.7, "Ambiente": 1.0}
 
 
@@ -105,9 +111,12 @@ def generar_simulados(desde=INICIO_SIMULADO, hasta=FIN_SIMULADO, semilla=7):
     menos gente de la esperada sobra comida, y segun como se guarde una parte se tira, que es
     justo lo que el analisis tiene que mostrar. La semilla fija hace que siempre salgan los
     mismos datos.
+
+    Se usa la carta inicial y no la de la base, para que el año simulado sea igual en todas
+    las computadoras aunque alguien haya cambiado un precio o agregado un plato.
     """
     azar = random.Random(semilla)
-    carta = Carta()
+    carta = {codigo: Producto(codigo, nombre, precio) for codigo, (nombre, precio) in INICIALES.items()}
     registros = []
     dia = desde
     while dia <= hasta:
@@ -116,9 +125,7 @@ def generar_simulados(desde=INICIO_SIMULADO, hasta=FIN_SIMULADO, semilla=7):
         evento = evento_de(dia, azar)
         for franja in FRANJAS:
             for codigo, base in DEMANDA_BASE[franja].items():
-                producto = carta.obtener(codigo)
-                if producto is None:
-                    continue   # un plato que ya no esta en la carta no se simula
+                producto = carta[codigo]
                 habitual = base * FACTOR_DIA[nombre_dia]
                 preparado = max(1, round(habitual * 1.15))
                 esperado = (habitual * FACTOR_ESTACION[estacion].get(producto.categoria, 1)
@@ -150,9 +157,13 @@ def guardar_registros(tabla):
 
 
 def asegurar_datos():
-    """Si la base no tiene registros de desperdicio, la completa con el año simulado."""
+    """Agrega el año simulado si todavia no esta en la base.
+
+    Se busca por origen y no por tabla vacia: si el modulo Desperdicio guarda registros
+    reales antes de abrir el analisis, el año simulado se agrega igual.
+    """
     with conexion() as con:
-        hay = con.execute("SELECT 1 FROM registros_desperdicio LIMIT 1").fetchone()
+        hay = con.execute("SELECT 1 FROM registros_desperdicio WHERE origen = 'simulado' LIMIT 1").fetchone()
     if not hay:
         guardar_registros(generar_simulados())
 
@@ -165,10 +176,11 @@ def _como_texto(valor):
     return str(valor)[:10]
 
 
-def datos_analisis(desde=None, hasta=None):
+def datos_analisis(desde=None, hasta=None, origen=None):
     """Devuelve los registros de desperdicio entre dos fechas, incluidas las dos.
 
     Las fechas pueden ser date, datetime o texto "AAAA-MM-DD"; sin fechas se devuelve todo.
+    Con origen="real" o origen="simulado" se devuelven solo esos registros; sin origen, todos.
     La columna fecha sale como fecha de pandas, lista para agrupar por mes o por semana.
     """
     asegurar_datos()
@@ -180,6 +192,9 @@ def datos_analisis(desde=None, hasta=None):
     if hasta is not None:
         consulta += " AND fecha <= ?"
         parametros.append(_como_texto(hasta))
+    if origen is not None:
+        consulta += " AND origen = ?"
+        parametros.append(origen)
     with conexion() as con:
         filas = [tuple(fila) for fila in con.execute(consulta + " ORDER BY fecha, id", parametros)]
     tabla = pd.DataFrame(filas, columns=COLUMNAS)

@@ -91,8 +91,10 @@ def mostrar():
     if datos.empty:
         st.warning("No hay registros con esos filtros.")
         return
-    if (datos["origen"] == "simulado").any():
-        st.caption("Datos simulados para probar el análisis.")
+    if (datos["origen"] == "simulado").all():
+        st.info("Estos datos son simulados: sirven para probar el análisis, no son de un restaurante real.")
+    elif (datos["origen"] == "simulado").any():
+        st.info("Estos datos mezclan registros simulados y reales.")
 
     m1, m2, m3, m4 = st.columns(4)
     m1.metric("Desperdicio", pct(porcentaje(datos)))
