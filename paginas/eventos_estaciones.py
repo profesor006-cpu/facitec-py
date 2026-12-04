@@ -21,6 +21,7 @@ AZUL = "#A65D3F"
 DESTACADO = "#FF6600"
 CON_ARTICULO = {"Almuerzo": "el almuerzo", "Merienda": "la merienda", "Cena": "la cena"}
 MESES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"]
+ORIGENES = {"Simulados": "simulado", "Registrados en el sistema": "real"}
 
 
 def con_coma(valor):
@@ -67,26 +68,32 @@ def mostrar():
     st.title("Eventos y estaciones")
     st.caption("¿Cómo cambia el desperdicio según la época del año y lo que pasa ese día?")
 
-    todos = datos_analisis()
+    # Los simulados y los registrados no se mezclan: unos pocos registros de prueba
+    # cambiarian los porcentajes de todo el año
+    eleccion = st.radio("Datos", list(ORIGENES), horizontal=True)
+    todos = datos_analisis(origen=ORIGENES[eleccion])
     if todos.empty:
-        st.info("Todavía no hay registros de desperdicio para analizar.")
+        st.info("Todavía no hay desperdicio registrado en el sistema. Se anota en Registrar desperdicio.")
         return
 
-    c1, c2 = st.columns([2, 3])
-    inicio, fin = todos["fecha"].min().date(), todos["fecha"].max().date()
-    rango = c1.date_input("Período", (inicio, fin), min_value=inicio, max_value=fin, format="DD/MM/YYYY")
+    # La barra solo ofrece los meses que tienen datos, asi no se puede elegir un periodo vacio
+    meses = sorted(todos["fecha"].dt.to_period("M").unique())
+    nombres = [f"{MESES[m.month - 1]} {m.year % 100:02d}" for m in meses]
+    c1, c2 = st.columns([3, 2])
+    if len(meses) > 1:
+        primero, ultimo = c1.select_slider("Período", options=nombres, value=(nombres[0], nombres[-1]))
+    else:
+        primero = ultimo = nombres[0]
+        c1.caption(f"Período: {nombres[0]}")
     franjas = c2.multiselect("Franja", FRANJAS, default=FRANJAS)
-    # Mientras se elige el rango el campo devuelve una sola fecha; se espera a tener las dos
-    desde, hasta = rango if isinstance(rango, (tuple, list)) and len(rango) == 2 else (inicio, fin)
-    datos = todos[(todos["fecha"].dt.date >= desde) & (todos["fecha"].dt.date <= hasta)
+    mes = todos["fecha"].dt.to_period("M")
+    datos = todos[(mes >= meses[nombres.index(primero)]) & (mes <= meses[nombres.index(ultimo)])
                   & todos["franja"].isin(franjas)]
     if datos.empty:
         st.warning("No hay registros con esos filtros.")
         return
-    if (datos["origen"] == "simulado").all():
+    if eleccion == "Simulados":
         st.info("Estos datos son simulados: sirven para probar el análisis, no son de un restaurante real.")
-    elif (datos["origen"] == "simulado").any():
-        st.info("Estos datos mezclan registros simulados y reales.")
 
     m1, m2, m3, m4 = st.columns(4)
     m1.metric("Desperdicio", pct(porcentaje(datos)))
