@@ -15,20 +15,12 @@ import altair as alt
 import streamlit as st
 
 from modulos.datos_analisis import ESTACIONES, EVENTOS, FRANJAS, datos_analisis
+from modulos.moneda import usd
 
 AZUL = "#A65D3F"
 DESTACADO = "#FF6600"
 CON_ARTICULO = {"Almuerzo": "el almuerzo", "Merienda": "la merienda", "Cena": "la cena"}
 MESES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"]
-
-
-def gs(valor):
-    return f"{valor:,.0f} Gs.".replace(",", ".")
-
-
-def millones(valor):
-    """Monto corto para los indicadores, que no tienen espacio para todos los digitos."""
-    return f"{valor / 1_000_000:.1f} M Gs.".replace(".", ",", 1)
 
 
 def con_coma(valor):
@@ -47,10 +39,10 @@ def porcentaje(tabla):
 def resumen(tabla, columna, orden):
     """Porcentaje de desperdicio y perdida por dia para cada valor de una columna."""
     grupos = tabla.groupby(columna).agg(preparado=("preparado", "sum"), desperdicio=("desperdicio", "sum"),
-                                        costo_gs=("costo_gs", "sum"), dias=("fecha", "nunique"))
+                                        costo_usd=("costo_usd", "sum"), dias=("fecha", "nunique"))
     grupos = grupos.reindex([o for o in orden if o in grupos.index])
     grupos["porcentaje"] = 100 * grupos["desperdicio"] / grupos["preparado"]
-    grupos["costo_por_dia"] = grupos["costo_gs"] / grupos["dias"]
+    grupos["costo_por_dia"] = grupos["costo_usd"] / grupos["dias"]
     return grupos.reset_index()
 
 
@@ -63,7 +55,7 @@ def grafico_barras(tabla, columna, titulo_eje):
         y=alt.Y("porcentaje:Q", title="Desperdicio (% de lo preparado)"),
         tooltip=[alt.Tooltip(f"{columna}:N", title=titulo_eje),
                  alt.Tooltip("porcentaje:Q", title="Desperdicio (%)", format=".1f"),
-                 alt.Tooltip("costo_por_dia:Q", title="Pérdida por día (Gs.)", format=",.0f"),
+                 alt.Tooltip("costo_por_dia:Q", title="Pérdida por día (US$)", format=",.2f"),
                  alt.Tooltip("dias:Q", title="Días")])
     barras = base.mark_bar(cornerRadiusEnd=4).encode(
         color=alt.condition("datum.mayor", alt.value(DESTACADO), alt.value(AZUL)))
@@ -99,7 +91,8 @@ def mostrar():
     m1, m2, m3, m4 = st.columns(4)
     m1.metric("Desperdicio", pct(porcentaje(datos)))
     m2.metric("Porciones tiradas", f"{datos['desperdicio'].sum():,}".replace(",", "."))
-    m3.metric("Pérdida estimada", millones(datos["costo_gs"].sum()), help=gs(datos["costo_gs"].sum()))
+    # En el indicador va sin centavos para que entre; el monto exacto queda en la ayuda
+    m3.metric("Pérdida estimada", usd(datos["costo_usd"].sum(), 0), help=usd(datos["costo_usd"].sum()))
     m4.metric("Días analizados", datos["fecha"].nunique())
 
     estaciones = resumen(datos, "estacion", ESTACIONES)

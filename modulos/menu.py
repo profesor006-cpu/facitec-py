@@ -1,19 +1,26 @@
 from modulos.base_datos import conexion
 from modulos.entrada import (error, info, limpiar, ok, pausa, pedir,
                              pedir_entero, titulo)
+from modulos.moneda import usd
 
 
+# Precios en dolares, parecidos a los de un restaurante comun de la region
 INICIALES = {
-    "P1": ("Pizza Napolitana", 60000),
-    "P2": ("Hamburguesa clásica", 35000),
-    "P3": ("Lasaña", 52000),
-    "P4": ("Milanesa con papas", 50000),
-    "P5": ("Lomito completo", 55000),
-    "P6": ("Sopa paraguaya", 18000),
-    "B1": ("Agua mineral", 8000),
-    "B2": ("Coca-Cola", 12000),
-    "B3": ("Jugo natural", 15000),
+    "P1": ("Pizza Napolitana", 10.00),
+    "P2": ("Hamburguesa clásica", 6.00),
+    "P3": ("Lasaña", 8.50),
+    "P4": ("Milanesa con papas", 8.00),
+    "P5": ("Lomito completo", 9.00),
+    "P6": ("Sopa paraguaya", 3.00),
+    "B1": ("Agua mineral", 1.50),
+    "B2": ("Coca-Cola", 2.00),
+    "B3": ("Jugo natural", 2.50),
 }
+
+# Precios que tenia la carta inicial cuando el sistema usaba guaranies. Solo se usan para
+# reconocer esos platos en una base vieja y darles el precio nuevo de arriba
+PRECIOS_EN_GUARANIES = {"P1": 60000, "P2": 35000, "P3": 52000, "P4": 50000, "P5": 55000,
+                        "P6": 18000, "B1": 8000, "B2": 12000, "B3": 15000}
 
 # Tipo de comida y forma de guardarla de cada plato, para el analisis de desperdicio
 DETALLES = {
@@ -44,7 +51,7 @@ class Producto:
 
     def mostrar_informacion(self):
         estado = "" if self.disponible else "  (AGOTADO)"
-        print(f"  {self.codigo}  {self.nombre:<24} {self.precio:>7,} Gs.{estado}")
+        print(f"  {self.codigo}  {self.nombre:<24} {usd(self.precio):>11}{estado}")
 
 
 class Carta:
@@ -118,12 +125,11 @@ class Carta:
         Es el problema de la mochila: cada producto entra entero o no entra. La tabla
         guarda la solución de cada subproblema para no tener que recalcularla.
         """
-        # Se trabaja en miles de guaraníes porque todos los precios son múltiplos de
-        # mil, así la tabla tiene decenas de columnas y no decenas de miles
-        ESCALA = 1000
+        # Se trabaja en centavos para que la tabla tenga columnas enteras; con un
+        # presupuesto de US$ 20 son 2.000 columnas, que se recorren rapido
         lista = [p for p in self.productos.values() if p.disponible]
-        capacidad = presupuesto // ESCALA
-        pesos = [p.precio // ESCALA for p in lista]
+        capacidad = round(presupuesto * 100)
+        pesos = [round(p.precio * 100) for p in lista]
         if capacidad <= 0 or not lista:
             return [], 0
 
@@ -144,7 +150,7 @@ class Carta:
                 elegidos.append(lista[i - 1])
                 w -= pesos[i - 1]
         elegidos.reverse()
-        return elegidos, dp[len(lista)][capacidad] * ESCALA
+        return elegidos, dp[len(lista)][capacidad] / 100
 
     def cambiar_disponibilidad(self, codigo):
         producto = self.obtener(codigo)
@@ -167,7 +173,7 @@ def obtener_carta(restaurante):
 AYUDA = [
     "MENU: consulte la carta, busque platos, vea precios y lo más vendido.",
     "Codigos de platos: letra y numero, por ejemplo  P1  (plato) o  B2  (bebida)",
-    "Presupuesto: guaranies sin puntos ni comas, por ejemplo  100000",
+    "Presupuesto: dolares enteros, sin puntos ni comas, por ejemplo  20",
 ]
 
 
@@ -217,17 +223,17 @@ def menu(restaurante=None):
 
         elif opcion == "4":
             # pedir_entero repite la pregunta si hay letras, decimales o un 0, y Enter vacio cancela
-            presupuesto = pedir_entero("Presupuesto en Gs.", "100000", minimo=1)
+            presupuesto = pedir_entero("Presupuesto en US$", "20", minimo=1)
             if presupuesto is None:
                 continue
             elegidos, total = carta.combo_optimo(presupuesto)
             if not elegidos:
                 error("Con ese presupuesto no alcanza ni para el producto más\n"
-                      f"barato de la carta, que cuesta {min(p.precio for p in carta.productos.values()):,} Gs.")
+                      f"barato de la carta, que cuesta {usd(min(p.precio for p in carta.productos.values()))}.")
                 continue
             for producto in elegidos:
                 producto.mostrar_informacion()
-            ok(f"TOTAL: {total:,} Gs. (sobra {presupuesto - total:,} Gs.)")
+            ok(f"TOTAL: {usd(total)} (sobra {usd(presupuesto - total)})")
 
         elif opcion == "5":
             carta.mostrar()

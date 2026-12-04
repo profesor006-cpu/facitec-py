@@ -11,6 +11,7 @@ from modulos.base_datos import (cargar_mesas, clientes_sin_mesa_hoy,
                                 guardar_mesas)
 from modulos.entrada import (aviso, info, limpiar, pausa, pedir, pintar, titulo)
 from modulos.menu import Carta
+from modulos.moneda import usd
 from modulos.mozo import EN_PREPARACION, LISTA, PENDIENTE, ENTREGADA, Mozo
 
 # La portada usa las librerias rich y pyfiglet (pip install -r requirements.txt).
@@ -194,14 +195,14 @@ def gestionar_caja(restaurante):
             "Ingrese el número de mesa o ID del cliente a cobrar: ")
 
         IVA = 0.10
-        subtotal = 45000  # SUPONIENDO QUE ES EL TOTAL
+        subtotal = 7.50  # SUPONIENDO QUE ES EL TOTAL
         impuesto = subtotal * IVA
         total_a_pagar = subtotal + impuesto
 
         print(f"\n--- TICKET DE PAGO (Mesa {mesa_id}) ---")
-        print(f"Subtotal: Gs. {subtotal:,.0f}")
-        print(f"IVA (10%): Gs. {impuesto:,.0f}")
-        print(f"TOTAL A PAGAR: Gs. {total_a_pagar:,.0f}")
+        print(f"Subtotal: {usd(subtotal)}")
+        print(f"IVA (10%): {usd(impuesto)}")
+        print(f"TOTAL A PAGAR: {usd(total_a_pagar)}")
 
         confirmar = input("¿Confirmar cobro? (s/n): ").lower()
         if confirmar == 's':

@@ -22,6 +22,7 @@ from modulos.base_datos import (asignar_mesa_cliente, cargar_mesas, cliente_de_m
 from modulos.caja import IVA, calcular_cuenta, cerrar_cuenta
 from modulos.menu import Carta
 from modulos.mesa import MAX_CAPACIDAD, MAX_NUMERO_MESA, Mesa
+from modulos.moneda import usd
 from modulos.mozo import (ANULADA, COBRADA, EN_PREPARACION, ENTREGADA, LISTA, PENDIENTE,
                           Mozo)
 from modulos.pagina_desperdicio import mostrar_desperdicio
@@ -183,13 +184,13 @@ def mostrar_graficos_datasets(tabla):
     columnas = set(tabla.columns)
     if tabla.empty:
         return False
-    if {"restaurante", "puesto", "salario_real_gs", "salario_simulado_gs"} <= columnas:
+    if {"restaurante", "puesto", "salario_real_usd", "salario_simulado_usd"} <= columnas:
         mostrar_comparativo_salarios(tabla)
-    elif {"restaurante", "categoria", "precio_promedio_gs", "registros"} <= columnas:
+    elif {"restaurante", "categoria", "precio_promedio_usd", "registros"} <= columnas:
         categoria = st.selectbox("Categoría", tabla["categoria"].dropna().unique())
         datos = tabla.loc[tabla["categoria"].eq(categoria)].copy()
         st.caption("Precios de carta. KaruTech corresponde al menú inicial del repositorio.")
-        mostrar_barras_comparativas(datos, "precio_promedio_gs", "Precio promedio (Gs.)")
+        mostrar_barras_comparativas(datos, "precio_promedio_usd", "Precio promedio (US$)")
     elif {"restaurante", "orden_dia", "dia", "horas_atencion_publicadas"} <= columnas:
         dia = st.selectbox("Día", tabla.sort_values("orden_dia")["dia"].dropna().unique())
         datos = tabla.loc[tabla["dia"].eq(dia)].copy()
@@ -199,7 +200,7 @@ def mostrar_graficos_datasets(tabla):
             if not pendientes.empty:
                 st.caption("Horario publicado pendiente de confirmación: " + ", ".join(pendientes))
         mostrar_barras_comparativas(datos, "horas_atencion_publicadas", "Horas de atención")
-    elif {"restaurante", "producto", "categoria", "presentacion", "precio_gs"} <= columnas:
+    elif {"restaurante", "producto", "categoria", "presentacion", "precio_usd"} <= columnas:
         mostrar_grafico_menu(tabla)
     else:
         return False
@@ -223,7 +224,7 @@ def mostrar_barras_comparativas(datos, campo, etiqueta):
 def mostrar_grafico_menu(tabla):
     productos = [
         {"restaurante": "KaruTech", "producto": p.nombre, "categoria": "Menú de KaruTech",
-         "presentacion": "", "precio_gs": p.precio}
+         "presentacion": "", "precio_usd": p.precio}
         for p in Carta().productos.values() if p.disponible
     ]
     tabla = pd.concat([tabla.loc[tabla["restaurante"].ne("KaruTech")], pd.DataFrame(productos)],
@@ -234,14 +235,14 @@ def mostrar_grafico_menu(tabla):
     datos = datos.loc[datos["categoria"].eq(categoria)].copy()
     presentacion = datos["presentacion"].fillna("").astype(str)
     datos["Producto"] = datos["producto"] + presentacion.map(lambda valor: f" ({valor})" if valor else "")
-    datos["Precio (Gs.)"] = pd.to_numeric(datos["precio_gs"], errors="coerce")
-    datos = datos.dropna(subset=["Precio (Gs.)"]).sort_values("Precio (Gs.)")
+    datos["Precio (US$)"] = pd.to_numeric(datos["precio_usd"], errors="coerce")
+    datos = datos.dropna(subset=["Precio (US$)"]).sort_values("Precio (US$)")
     if datos.empty:
         st.info("No hay precios para esta selección.")
     else:
-        st.dataframe(datos[["Producto", "Precio (Gs.)"]].assign(
-            **{"Precio (Gs.)": datos["Precio (Gs.)"].map(gs)}), hide_index=True)
-        st.bar_chart(datos, x="Producto", y="Precio (Gs.)",
+        st.dataframe(datos[["Producto", "Precio (US$)"]].assign(
+            **{"Precio (US$)": datos["Precio (US$)"].map(usd)}), hide_index=True)
+        st.bar_chart(datos, x="Producto", y="Precio (US$)",
                      color=COLORES_LOCALES.get(local, AZUL_GRAFICO))
 
 
@@ -250,8 +251,8 @@ def mostrar_comparativo_salarios(tabla):
     puesto = st.selectbox("Puesto", tabla["puesto"].dropna().unique(), key="salarios_puesto")
     datos = tabla.loc[tabla["puesto"].eq(puesto)].copy()
     opciones = {
-        "salario_real_gs": "Confirmados",
-        "salario_simulado_gs": "Simulados",
+        "salario_real_usd": "Confirmados",
+        "salario_simulado_usd": "Simulados",
     }
     for campo in opciones:
         datos[campo] = pd.to_numeric(datos[campo], errors="coerce")
@@ -262,25 +263,20 @@ def mostrar_comparativo_salarios(tabla):
 
     campo = st.selectbox("Tipo de dato", disponibles, format_func=opciones.get,
                          key="salarios_tipo")
-    if campo == "salario_simulado_gs":
+    if campo == "salario_simulado_usd":
         st.caption("Montos simulados para practicar la comparación.")
-    st.caption("Sueldo base mensual bruto en Gs. · Jornada completa · Sin propinas ni adicionales")
+    st.caption("Sueldo base mensual bruto en US$ · Jornada completa · Sin propinas ni adicionales")
 
     resumen = datos[["restaurante", campo]].rename(
-        columns={"restaurante": "Restaurante", campo: "Salario mensual (Gs.)"})
-    salario = resumen["Salario mensual (Gs.)"]
-    st.dataframe(resumen.assign(**{"Salario mensual (Gs.)": salario.map(gs, na_action="ignore")}),
+        columns={"restaurante": "Restaurante", campo: "Salario mensual (US$)"})
+    salario = resumen["Salario mensual (US$)"]
+    st.dataframe(resumen.assign(**{"Salario mensual (US$)": salario.map(usd, na_action="ignore")}),
                  hide_index=True)
-    grafico = resumen.dropna(subset=["Salario mensual (Gs.)"])
-    grafico_por_local(grafico, "Salario mensual (Gs.)")
-    faltantes = resumen.loc[resumen["Salario mensual (Gs.)"].isna(), "Restaurante"]
+    grafico = resumen.dropna(subset=["Salario mensual (US$)"])
+    grafico_por_local(grafico, "Salario mensual (US$)")
+    faltantes = resumen.loc[resumen["Salario mensual (US$)"].isna(), "Restaurante"]
     if not faltantes.empty:
         st.caption("Sin datos para esta selección: " + ", ".join(faltantes))
-
-
-def gs(valor):
-    """Formatea un monto en guaranies con punto de miles, como se escribe aca."""
-    return f"{round(valor):,} Gs.".replace(",", ".")
 
 
 def avisar(tipo, texto):
@@ -415,7 +411,7 @@ def mostrar(pagina):
 
         c4.metric(
             "Ventas de hoy",
-            gs(ventas_hoy),
+            usd(ventas_hoy),
             help="Total de ventas registradas desde hoy."
         )
 
@@ -605,24 +601,24 @@ def mostrar(pagina):
             if ordenar:
                 productos = [p for p in carta.ordenar_por_precio() if p in productos]
             st.dataframe(pd.DataFrame([{
-                "Código": p.codigo, "Plato": p.nombre, "Precio": gs(p.precio),
+                "Código": p.codigo, "Plato": p.nombre, "Precio": usd(p.precio),
                 "Estado": "✅ Disponible" if p.disponible else "⛔ Agotado"} for p in productos]),
                 hide_index=True, use_container_width=True)
 
         with tab_combo:
             st.write("El cliente dice cuánto quiere gastar y el sistema arma el combo que mejor "
                      "aprovecha ese monto, con programación dinámica.")
-            presupuesto = st.number_input("Presupuesto en Gs.", min_value=1000, step=5000, value=100000)
+            presupuesto = st.number_input("Presupuesto en US$", min_value=1, step=5, value=20)
             if st.button("Armar combo", type="primary"):
                 elegidos, total = carta.combo_optimo(int(presupuesto))
                 if not elegidos:
                     st.warning("Con ese presupuesto no alcanza ni para el producto más barato.")
                 else:
                     c1, c2, c3 = st.columns(3)
-                    c1.metric("Presupuesto", gs(presupuesto))
-                    c2.metric("Total del combo", gs(total))
-                    c3.metric("Sobra", gs(presupuesto - total))
-                    st.dataframe(pd.DataFrame([{"Plato": p.nombre, "Precio": gs(p.precio)}
+                    c1.metric("Presupuesto", usd(presupuesto))
+                    c2.metric("Total del combo", usd(total))
+                    c3.metric("Sobra", usd(presupuesto - total))
+                    st.dataframe(pd.DataFrame([{"Plato": p.nombre, "Precio": usd(p.precio)}
                                                for p in elegidos]),
                                  hide_index=True, use_container_width=True)
 
@@ -702,7 +698,7 @@ def mostrar(pagina):
                     # Las comandas abiertas de la mesa se cargan aca mismo, sin cambiar de lugar
                     for comanda in (c for c in comandas_mesa if c.estado == PENDIENTE):
                         with st.container(border=True):
-                            st.markdown(f"**Comanda {comanda.etiqueta()}** · {gs(comanda.calcular_total(carta))}")
+                            st.markdown(f"**Comanda {comanda.etiqueta()}** · {usd(comanda.calcular_total(carta))}")
                             st.caption(detalle(comanda, carta))
                             c1, c2, c3, c4 = st.columns([3, 1, 2, 1.2], vertical_alignment="bottom")
                             codigo = c1.selectbox("Plato", [p.codigo for p in disponibles],
@@ -801,7 +797,7 @@ def mostrar(pagina):
                 por_numero = {c.numero: c for c in comandas_mesa}
                 elegidas = st.multiselect(
                     "Comandas a cobrar", list(por_numero), default=list(por_numero), key=f"cobrar_mesa_{numero}",
-                    format_func=lambda n: f"{por_numero[n].etiqueta()} · {gs(por_numero[n].calcular_total(carta))}",
+                    format_func=lambda n: f"{por_numero[n].etiqueta()} · {usd(por_numero[n].calcular_total(carta))}",
                     help="Deje todas para cobrar la mesa junta, o elija solo las de una persona.")
                 comandas_mesa = [por_numero[n] for n in elegidas]
             filas = []
@@ -810,8 +806,8 @@ def mostrar(pagina):
                     producto = carta.obtener(item["codigo"])
                     precio = producto.precio if producto else 0
                     filas.append({"Comanda": f"#{c.numero} {c.cliente}".strip(), "Plato": producto.nombre if producto else item["codigo"],
-                                  "Cantidad": item["cantidad"], "Precio": gs(precio),
-                                  "Importe": gs(precio * item["cantidad"])})
+                                  "Cantidad": item["cantidad"], "Precio": usd(precio),
+                                  "Importe": usd(precio * item["cantidad"])})
             st.dataframe(pd.DataFrame(filas), hide_index=True, use_container_width=True)
 
             # Si la mesa todavia espera algun pedido se avisa, porque no se va a liberar con este cobro
@@ -823,17 +819,17 @@ def mostrar(pagina):
 
             subtotal, impuesto, total = calcular_cuenta(comandas_mesa, carta)
             c1, c2, c3 = st.columns(3)
-            c1.metric("Subtotal", gs(subtotal))
-            c2.metric(f"IVA ({IVA:.0%})", gs(impuesto))
-            c3.metric("Total a pagar", gs(total))
+            c1.metric("Subtotal", usd(subtotal))
+            c2.metric(f"IVA ({IVA:.0%})", usd(impuesto))
+            c3.metric("Total a pagar", usd(total))
             if st.button("Confirmar cobro", type="primary", disabled=not comandas_mesa):
                 cerrar_cuenta(numero, comandas_mesa, registro, mesas, carta)
                 guardar_mesas(mesas)
                 restantes = registro.de_mesa(numero)
                 if restantes:
-                    avisar("ok", f"Cobrado {gs(total)}: a la mesa {numero} le quedan {len(restantes)}"
+                    avisar("ok", f"Cobrado {usd(total)}: a la mesa {numero} le quedan {len(restantes)}"
                                  " comanda(s) por cobrar, así que sigue ocupada.")
-                avisar("ok", f"Mesa {numero} cobrada ({gs(total)}) y liberada.")
+                avisar("ok", f"Mesa {numero} cobrada ({usd(total)}) y liberada.")
 
         st.subheader("Ventas de hoy")
         hoy = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
@@ -842,11 +838,11 @@ def mostrar(pagina):
             tabla = pd.DataFrame(ventas)
             tabla["fecha"] = tabla["fecha"].str[11:16]
             for columna in ("subtotal", "iva", "total"):
-                tabla[columna] = tabla[columna].map(gs)
+                tabla[columna] = tabla[columna].map(usd)
             st.dataframe(tabla.rename(columns={"fecha": "Hora", "mesa": "Mesa", "comandas": "Comandas",
                                                "subtotal": "Subtotal", "iva": "IVA", "total": "Total"}),
                          hide_index=True, use_container_width=True)
-            st.metric("Total del día", gs(sum(v["total"] for v in ventas)))
+            st.metric("Total del día", usd(sum(v["total"] for v in ventas)))
         else:
             st.caption("Todavía no hubo cobros hoy.")
 
@@ -881,7 +877,7 @@ def mostrar(pagina):
 
     elif pagina == "Datasets":
         mostrar_titulo_modulo("Datasets", "Datasets")
-        carpeta = Path(__file__).resolve().parent / "datasets"
+        carpeta = Path(__file__).resolve().parent.parent / "datasets"
         archivos = sorted(carpeta.glob("*.csv"))
         archivo = st.file_uploader("Cargar CSV para esta sesión", type=["csv"])
         if archivo is None and archivos:
@@ -904,21 +900,21 @@ def mostrar(pagina):
                 if not mostrar_panel_desperdicio(tabla):
                     vista = tabla.copy()
                     for campo in vista.columns:
-                        if campo.endswith("_gs"):
+                        if campo.endswith("_usd"):
                             vista[campo] = pd.to_numeric(vista[campo], errors="coerce").map(
-                                gs, na_action="ignore")
+                                usd, na_action="ignore")
                     st.dataframe(
                         vista.rename(columns={
                             "restaurante": "Local",
                             "dia": "Día",
                             "categoria": "Categoría",
                             "presentacion": "Presentación",
-                            "precio_gs": "Precio (Gs.)",
-                            "precio_promedio_gs": "Precio promedio (Gs.)",
-                            "precio_minimo_gs": "Precio mínimo (Gs.)",
-                            "precio_maximo_gs": "Precio máximo (Gs.)",
-                            "salario_real_gs": "Salario confirmado (Gs.)",
-                            "salario_simulado_gs": "Salario simulado (Gs.)",
+                            "precio_usd": "Precio (US$)",
+                            "precio_promedio_usd": "Precio promedio (US$)",
+                            "precio_minimo_usd": "Precio mínimo (US$)",
+                            "precio_maximo_usd": "Precio máximo (US$)",
+                            "salario_real_usd": "Salario confirmado (US$)",
+                            "salario_simulado_usd": "Salario simulado (US$)",
                             "horas_atencion_publicadas": "Horas de atención",
                         }),
                         hide_index=True,

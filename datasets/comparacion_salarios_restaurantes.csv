@@ -1,13 +1,13 @@
-﻿restaurante,puesto,salario_real_gs,salario_simulado_gs,origen,base_comparacion
-KaruTech,Mozo,,3300000,Simulado para práctica,Salario base mensual bruto; jornada completa; sin propinas ni adicionales
-KaruTech,Cocinero,,4000000,Simulado para práctica,Salario base mensual bruto; jornada completa; sin propinas ni adicionales
-KaruTech,Repartidor,,3500000,Simulado para práctica,Salario base mensual bruto; jornada completa; sin propinas ni adicionales
-Aroma Lanches,Mozo,,3200000,Simulado para práctica,Salario base mensual bruto; jornada completa; sin propinas ni adicionales
-Aroma Lanches,Cocinero,,3700000,Simulado para práctica,Salario base mensual bruto; jornada completa; sin propinas ni adicionales
-Aroma Lanches,Repartidor,,3400000,Simulado para práctica,Salario base mensual bruto; jornada completa; sin propinas ni adicionales
-El Artesano,Mozo,,3400000,Simulado para práctica,Salario base mensual bruto; jornada completa; sin propinas ni adicionales
-El Artesano,Cocinero,,4200000,Simulado para práctica,Salario base mensual bruto; jornada completa; sin propinas ni adicionales
-El Artesano,Repartidor,,3600000,Simulado para práctica,Salario base mensual bruto; jornada completa; sin propinas ni adicionales
-Drei Schritte,Mozo,,3600000,Simulado para práctica,Salario base mensual bruto; jornada completa; sin propinas ni adicionales
-Drei Schritte,Cocinero,,4500000,Simulado para práctica,Salario base mensual bruto; jornada completa; sin propinas ni adicionales
-Drei Schritte,Repartidor,,3800000,Simulado para práctica,Salario base mensual bruto; jornada completa; sin propinas ni adicionales
+﻿restaurante,puesto,salario_real_usd,salario_simulado_usd,origen,base_comparacion
+KaruTech,Mozo,,550.00,Simulado para práctica,Salario base mensual bruto; jornada completa; sin propinas ni adicionales
+KaruTech,Cocinero,,666.67,Simulado para práctica,Salario base mensual bruto; jornada completa; sin propinas ni adicionales
+KaruTech,Repartidor,,583.33,Simulado para práctica,Salario base mensual bruto; jornada completa; sin propinas ni adicionales
+Aroma Lanches,Mozo,,533.33,Simulado para práctica,Salario base mensual bruto; jornada completa; sin propinas ni adicionales
+Aroma Lanches,Cocinero,,616.67,Simulado para práctica,Salario base mensual bruto; jornada completa; sin propinas ni adicionales
+Aroma Lanches,Repartidor,,566.67,Simulado para práctica,Salario base mensual bruto; jornada completa; sin propinas ni adicionales
+El Artesano,Mozo,,566.67,Simulado para práctica,Salario base mensual bruto; jornada completa; sin propinas ni adicionales
+El Artesano,Cocinero,,700.00,Simulado para práctica,Salario base mensual bruto; jornada completa; sin propinas ni adicionales
+El Artesano,Repartidor,,600.00,Simulado para práctica,Salario base mensual bruto; jornada completa; sin propinas ni adicionales
+Drei Schritte,Mozo,,600.00,Simulado para práctica,Salario base mensual bruto; jornada completa; sin propinas ni adicionales
+Drei Schritte,Cocinero,,750.00,Simulado para práctica,Salario base mensual bruto; jornada completa; sin propinas ni adicionales
+Drei Schritte,Repartidor,,633.33,Simulado para práctica,Salario base mensual bruto; jornada completa; sin propinas ni adicionales

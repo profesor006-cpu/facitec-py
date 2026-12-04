@@ -159,7 +159,7 @@ def tabla_desperdicio(desde, hasta, carta):
     Columnas: preparado, vendido, sobrante_estimado (preparado - vendido),
     merma_registrada (lo que anotaron a mano), no_registrado (sobrante que nadie
     anoto), desperdicio (el mayor entre el sobrante estimado y lo registrado) y
-    costo_gs (desperdicio x precio x COSTO_INSUMO).
+    costo_usd (desperdicio x precio x COSTO_INSUMO).
     """
     d, h = desde.strftime(FORMATO_DIA), hasta.strftime(FORMATO_DIA)
     with _Conexion() as con:
@@ -191,7 +191,7 @@ def tabla_desperdicio(desde, hasta, carta):
     if tabla.empty:
         return pd.DataFrame(columns=claves + [
             "dia_semana", "plato", "preparado", "vendido", "sobrante_estimado",
-            "merma_registrada", "no_registrado", "desperdicio", "costo_gs"])
+            "merma_registrada", "no_registrado", "desperdicio", "costo_usd"])
 
     for columna in ["preparado", "vendido", "merma_registrada"]:
         tabla[columna] = tabla[columna].fillna(0).astype(int)
@@ -206,17 +206,17 @@ def tabla_desperdicio(desde, hasta, carta):
     tabla["sobrante_estimado"] = tabla["sobrante_estimado"].where(tabla["preparado"] > 0, 0)
     tabla["no_registrado"] = (tabla["sobrante_estimado"] - tabla["merma_registrada"]).clip(lower=0)
     tabla["desperdicio"] = tabla[["sobrante_estimado", "merma_registrada"]].max(axis=1)
-    tabla["costo_gs"] = (tabla["desperdicio"] * precio * COSTO_INSUMO).round().astype(int)
+    tabla["costo_usd"] = (tabla["desperdicio"] * precio * COSTO_INSUMO).round(2)
     return tabla.sort_values(["fecha", "franja", "plato"]).reset_index(drop=True)
 
 
 def resumen(tabla):
     """Indicadores principales del periodo: porcentaje, costo, plato y dia criticos."""
-    vacio = {"preparado": 0, "vendido": 0, "desperdicio": 0, "porcentaje": 0.0, "costo_gs": 0,
+    vacio = {"preparado": 0, "vendido": 0, "desperdicio": 0, "porcentaje": 0.0, "costo_usd": 0,
              "plato_critico": None, "dia_critico": None, "no_registrado": 0}
     if tabla.empty or tabla["preparado"].sum() == 0:
         return vacio
-    por_plato = tabla.groupby("plato")["costo_gs"].sum()
+    por_plato = tabla.groupby("plato")["costo_usd"].sum()
     base = tabla[tabla["preparado"] > 0].groupby("dia_semana")[["desperdicio", "preparado"]].sum()
     por_dia = (base["desperdicio"] / base["preparado"]).dropna()
     return {
@@ -224,7 +224,7 @@ def resumen(tabla):
         "vendido": int(tabla["vendido"].sum()),
         "desperdicio": int(tabla["desperdicio"].sum()),
         "porcentaje": float(tabla["desperdicio"].sum() / tabla["preparado"].sum() * 100),
-        "costo_gs": int(tabla["costo_gs"].sum()),
+        "costo_usd": round(float(tabla["costo_usd"].sum()), 2),
         "plato_critico": por_plato.idxmax() if por_plato.max() > 0 else None,
         "dia_critico": por_dia.idxmax() if not por_dia.empty else None,
         "no_registrado": int(tabla["no_registrado"].sum()),
@@ -233,10 +233,10 @@ def resumen(tabla):
 
 def por_plato(tabla):
     """Costo y porciones desperdiciadas por plato, de mayor a menor (para el Pareto)."""
-    datos = tabla.groupby("plato", as_index=False)[["desperdicio", "costo_gs"]].sum()
-    datos = datos.sort_values("costo_gs", ascending=False).reset_index(drop=True)
-    total = datos["costo_gs"].sum()
-    datos["acumulado_pct"] = (datos["costo_gs"].cumsum() / total * 100).round(1) if total else 0
+    datos = tabla.groupby("plato", as_index=False)[["desperdicio", "costo_usd"]].sum()
+    datos = datos.sort_values("costo_usd", ascending=False).reset_index(drop=True)
+    total = datos["costo_usd"].sum()
+    datos["acumulado_pct"] = (datos["costo_usd"].cumsum() / total * 100).round(1) if total else 0
     return datos
 
 
@@ -256,13 +256,13 @@ def por_motivo(desde, hasta, carta):
             "SELECT motivo, codigo, porciones FROM mermas WHERE fecha BETWEEN ? AND ?",
             con, params=(d, h))
     if datos.empty:
-        return pd.DataFrame(columns=["motivo", "porciones", "costo_gs"])
-    datos["costo_gs"] = datos.apply(
+        return pd.DataFrame(columns=["motivo", "porciones", "costo_usd"])
+    datos["costo_usd"] = datos.apply(
         lambda f: f["porciones"] * (carta.obtener(f["codigo"]).precio if carta.obtener(f["codigo"]) else 0)
         * COSTO_INSUMO, axis=1)
-    datos = datos.groupby("motivo", as_index=False)[["porciones", "costo_gs"]].sum()
-    datos["costo_gs"] = datos["costo_gs"].round().astype(int)
-    return datos.sort_values("costo_gs", ascending=False).reset_index(drop=True)
+    datos = datos.groupby("motivo", as_index=False)[["porciones", "costo_usd"]].sum()
+    datos["costo_usd"] = datos["costo_usd"].round(2)
+    return datos.sort_values("costo_usd", ascending=False).reset_index(drop=True)
 
 
 def sugerencia_preparacion(tabla, dia_semana, margen=0.10):
@@ -284,11 +284,11 @@ def sugerencia_preparacion(tabla, dia_semana, margen=0.10):
     return resultado.drop(columns="codigo")
 
 
-def simular_ahorro(costo_periodo_gs, reduccion_pct, dias_periodo):
+def simular_ahorro(costo_periodo_usd, reduccion_pct, dias_periodo):
     """Cuanto se ahorraria por mes y por año si el desperdicio bajara un porcentaje."""
-    por_dia = costo_periodo_gs / max(dias_periodo, 1)
+    por_dia = costo_periodo_usd / max(dias_periodo, 1)
     ahorro_dia = por_dia * reduccion_pct / 100
-    return {"mes_gs": round(ahorro_dia * 30), "anio_gs": round(ahorro_dia * 365)}
+    return {"mes_usd": round(ahorro_dia * 30, 2), "anio_usd": round(ahorro_dia * 365, 2)}
 
 
 def sincronizar_reales(carta=None):
@@ -333,7 +333,7 @@ def sincronizar_reales(carta=None):
             "plato": producto.nombre, "categoria": producto.categoria,
             "almacenamiento": producto.almacenamiento, "preparado": int(f.preparado),
             "vendido": int(f.vendido), "desperdicio": int(tirado),
-            "costo_gs": round(tirado * producto.precio * PROPORCION_COSTO),
+            "costo_usd": round(tirado * producto.precio * PROPORCION_COSTO, 2),
             "motivo": motivos.get(clave, "Sobró de la preparación") if tirado else "Sin desperdicio",
             "origen": "real",
         })
