@@ -166,6 +166,9 @@ def asegurar_datos():
         hay = con.execute("SELECT 1 FROM registros_desperdicio WHERE origen = 'simulado' LIMIT 1").fetchone()
     if not hay:
         guardar_registros(generar_simulados())
+    # Lo que se registra en el modulo Desperdicio entra como origen "real"
+    from modulos.desperdicio import sincronizar_reales
+    sincronizar_reales()
 
 
 def _como_texto(valor):
