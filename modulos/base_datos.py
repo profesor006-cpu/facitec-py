@@ -15,10 +15,29 @@ FORMATO_FECHA = "%Y-%m-%d %H:%M:%S"
 
 ESQUEMA = """
 CREATE TABLE IF NOT EXISTS productos (
-    codigo     TEXT PRIMARY KEY,
-    nombre     TEXT NOT NULL,
-    precio     INTEGER NOT NULL,
-    disponible INTEGER NOT NULL DEFAULT 1
+    codigo         TEXT PRIMARY KEY,
+    nombre         TEXT NOT NULL,
+    precio         INTEGER NOT NULL,
+    disponible     INTEGER NOT NULL DEFAULT 1,
+    categoria      TEXT NOT NULL DEFAULT 'Sin categoría',
+    almacenamiento TEXT NOT NULL DEFAULT 'Ambiente'
+);
+CREATE TABLE IF NOT EXISTS registros_desperdicio (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    fecha          TEXT NOT NULL,
+    dia_semana     TEXT NOT NULL,
+    franja         TEXT NOT NULL,
+    estacion       TEXT NOT NULL,
+    tipo_evento    TEXT NOT NULL,
+    plato          TEXT NOT NULL,
+    categoria      TEXT NOT NULL,
+    almacenamiento TEXT NOT NULL,
+    preparado      INTEGER NOT NULL,
+    vendido        INTEGER NOT NULL,
+    desperdicio    INTEGER NOT NULL,
+    costo_gs       INTEGER NOT NULL,
+    motivo         TEXT NOT NULL,
+    origen         TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS mesas (
     numero    INTEGER PRIMARY KEY,
@@ -90,7 +109,12 @@ def _actualizar_esquema(con):
     columnas = {fila["name"] for fila in con.execute("PRAGMA table_info(comandas)")}
     if "cliente" not in columnas:
         con.execute("ALTER TABLE comandas ADD COLUMN cliente TEXT NOT NULL DEFAULT ''")
-        con.commit()
+    columnas = {fila["name"] for fila in con.execute("PRAGMA table_info(productos)")}
+    if "categoria" not in columnas:
+        con.execute("ALTER TABLE productos ADD COLUMN categoria TEXT NOT NULL DEFAULT 'Sin categoría'")
+    if "almacenamiento" not in columnas:
+        con.execute("ALTER TABLE productos ADD COLUMN almacenamiento TEXT NOT NULL DEFAULT 'Ambiente'")
+    con.commit()
 
 
 def _importar_json(con):
@@ -101,12 +125,14 @@ def _importar_json(con):
         if os.path.exists(menu_json):
             with open(menu_json, encoding="utf-8") as archivo:
                 for codigo, p in json.load(archivo).items():
-                    con.execute("INSERT OR IGNORE INTO productos VALUES (?, ?, ?, ?)",
+                    con.execute("INSERT OR IGNORE INTO productos (codigo, nombre, precio, disponible)"
+                                " VALUES (?, ?, ?, ?)",
                                 (codigo, p["nombre"], p["precio"], int(p["disponible"])))
         if os.path.exists(comandas_json):
             with open(comandas_json, encoding="utf-8") as archivo:
                 for c in json.load(archivo):
-                    con.execute("INSERT OR IGNORE INTO comandas VALUES (?, ?, ?, ?, ?)",
+                    con.execute("INSERT OR IGNORE INTO comandas (numero, mesa, mozo, hora, estado)"
+                                " VALUES (?, ?, ?, ?, ?)",
                                 (c["numero"], c["mesa"], c["mozo"], c["hora"], c["estado"]))
                     con.executemany(
                         "INSERT INTO items (comanda, codigo, cantidad, obs) VALUES (?, ?, ?, ?)",
