@@ -16,8 +16,8 @@ import streamlit as st
 
 from modulos.datos_analisis import ESTACIONES, EVENTOS, FRANJAS, datos_analisis
 
-AZUL = "#2563EB"
-DESTACADO = "#D97706"
+AZUL = "#A65D3F"
+DESTACADO = "#FF6600"
 CON_ARTICULO = {"Almuerzo": "el almuerzo", "Merienda": "la merienda", "Cena": "la cena"}
 MESES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"]
 
