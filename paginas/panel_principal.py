@@ -63,7 +63,8 @@ def mostrar():
         & (datos[costo] >= 0)
     )
     calidad = 100 * (completos & cantidades_validas).mean()
-    columnas = st.columns(4)
+    # Dos filas de dos para que montos como US$ 9.749,76 o "Comida típica" no se corten
+    columnas = st.columns(2) + st.columns(2)
     columnas[0].metric("Desperdicio", porcentaje_texto(tasa) if tasa is not None else "Sin datos")
     columnas[1].metric("Pérdida estimada",
                        perdida_en_dolares(datos) if datos[costo].notna().any() else "Sin datos")
