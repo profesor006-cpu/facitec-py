@@ -11,9 +11,13 @@ agregar o renombrar pantallas.
 
 Se ejecuta con:  py -m streamlit run app.py
 """
+from base64 import b64encode
+from functools import lru_cache
+from io import BytesIO
 from pathlib import Path
 
 import streamlit as st
+from PIL import Image
 
 from modulos import operacion
 
@@ -65,25 +69,6 @@ st.markdown("""
         border-right: 1px solid #E2CDBB;
     }
 
-    [data-testid="stSidebar"] [role="radiogroup"] label {
-        border-radius: 10px;
-        padding: 0.5rem 0.7rem;
-        line-height: 1.6;
-    }
-
-    [data-testid="stSidebar"] [role="radiogroup"] label img {
-        width: 24px;
-        height: 24px;
-        max-height: none;
-        object-fit: contain;
-        vertical-align: middle;
-    }
-
-    [data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) {
-        background: #FBD9BF;
-        font-weight: 700;
-    }
-
     button[data-testid$="Primary"]:not(:disabled) {
         background: #FF6600;
         border: 1px solid #A65D3F;
@@ -113,58 +98,62 @@ st.markdown("""
         border-color: #EBD9C9;
     }
 
-    /* Menu lateral en dos partes: Analisis y Operacion */
-    [data-testid="stSidebarNav"] {
-        padding-top: 0.4rem;
+    [data-testid="stSidebar"] [data-testid="stPageLink"] img {
+        width: 28px;
+        height: 28px;
+        max-height: none;
+        object-fit: contain;
+        vertical-align: middle;
     }
 
-    [data-testid="stNavSectionHeader"],
-    [data-testid="stSidebarNav"] header {
-        color: #A65D3F;
-        font-weight: 700;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        font-size: 0.78rem;
-    }
-
-    [data-testid="stSidebarNavLink"] {
+    [data-testid="stSidebar"] [data-testid="stPageLink-NavLink"] {
         border-radius: 10px;
         color: #141010;
+        min-height: 36px;
     }
 
-    [data-testid="stSidebarNavLink"]:hover {
+    [data-testid="stSidebar"] [data-testid="stPageLink-NavLink"]:hover {
         background: #FBE3D0;
     }
 
-    [data-testid="stSidebarNavLink"][aria-current="page"] {
+    [data-testid="stSidebar"] [data-testid="stPageLink-NavLink"][aria-current="page"] {
         background: #FBD9BF;
-        border-left: 4px solid #FF6600;
         font-weight: 700;
+    }
+
+    .st-key-karutech-titulo-analisis h1::after {
+        content: "";
+        display: inline-block;
+        width: 1.1em;
+        height: 1.1em;
+        margin-inline-start: 0.25em;
+        vertical-align: middle;
+        background: var(--karutech-icono-titulo) center / contain no-repeat;
     }
 </style>
 """, unsafe_allow_html=True)
 
 
-# Pantallas de Analisis: (titulo, archivo dentro de paginas/, icono, url)
+# Pantallas de Analisis: (titulo, archivo dentro de paginas/, módulo del icono PNG, url)
 ANALISIS = [
-    ("Panel principal", "panel_principal.py", ":material/dashboard:", "panel"),
-    ("Calidad de datos", "calidad_datos.py", ":material/fact_check:", "calidad-de-datos"),
-    ("Tipos de comida", "tipos_comida.py", ":material/restaurant:", "tipos-de-comida"),
-    ("Almacenamiento", "almacenamiento.py", ":material/ac_unit:", "almacenamiento"),
-    ("Eventos y estaciones", "eventos_estaciones.py", ":material/event:", "eventos-y-estaciones"),
-    ("Clasificación", "clasificacion.py", ":material/traffic:", "clasificacion"),
-    ("Comparar locales", None, ":material/compare_arrows:", "comparar-locales"),
-    ("Recomendaciones", "recomendaciones.py", ":material/lightbulb:", "recomendaciones"),
+    ("Panel principal", "panel_principal.py", "Panel principal", "panel"),
+    ("Calidad de datos", "calidad_datos.py", "Calidad de datos", "calidad-de-datos"),
+    ("Tipos de comida", "tipos_comida.py", "Tipos de comida", "tipos-de-comida"),
+    ("Almacenamiento", "almacenamiento.py", "Almacenamiento", "almacenamiento"),
+    ("Eventos y estaciones", "eventos_estaciones.py", "Eventos y estaciones", "eventos-y-estaciones"),
+    ("Clasificación", "clasificacion.py", "Clasificación", "clasificacion"),
+    ("Comparar locales", None, "Comparar locales", "comparar-locales"),
+    ("Recomendaciones", "recomendaciones.py", "Recomendaciones", "recomendaciones"),
 ]
 
-# Pantallas de Operacion: (titulo, modulos de operacion.py que muestra, icono, url)
+# Pantallas de Operacion: (titulo, modulos de operacion.py que muestra, módulo del icono PNG, url)
 OPERACION = [
-    ("Resumen del día", ["Inicio"], ":material/home:", "resumen"),
-    ("Registrar desperdicio", ["Desperdicio"], ":material/delete_sweep:", "registrar-desperdicio"),
-    ("Cocina y mozo", ["Mozo", "Cocina"], ":material/soup_kitchen:", "cocina-y-mozo"),
-    ("Mesas y clientes", ["Mesas", "Clientes"], ":material/table_restaurant:", "mesas-y-clientes"),
-    ("Caja y menú", ["Caja", "Menú"], ":material/point_of_sale:", "caja-y-menu"),
-    ("Reportes", ["Reportes"], ":material/bar_chart:", "reportes"),
+    ("Resumen del día", ["Inicio"], "Inicio", "resumen"),
+    ("Registrar desperdicio", ["Desperdicio"], "Desperdicio", "registrar-desperdicio"),
+    ("Cocina y mozo", ["Mozo", "Cocina"], "Mozo", "cocina-y-mozo"),
+    ("Mesas y clientes", ["Mesas", "Clientes"], "Mesas y clientes", "mesas-y-clientes"),
+    ("Caja y menú", ["Caja", "Menú"], "Caja y menú", "caja-y-menu"),
+    ("Reportes", ["Reportes"], "Reportes", "reportes"),
 ]
 
 
@@ -181,7 +170,7 @@ def pantalla_operacion(modulos):
 
 
 def pantalla_comparar_locales():
-    operacion.mostrar("Datasets")
+    operacion.mostrar("Datasets", titulo="Comparar locales")
 
 
 def pantalla_en_construccion(titulo, archivo):
@@ -194,21 +183,21 @@ def pantalla_en_construccion(titulo, archivo):
 
 def paginas_de_analisis():
     paginas = []
-    for titulo, archivo, icono, url in ANALISIS:
+    for titulo, archivo, _, url in ANALISIS:
         if archivo is None:
             destino = pantalla_comparar_locales
         elif (RAIZ / "paginas" / archivo).exists():
             destino = str(RAIZ / "paginas" / archivo)
         else:
             destino = pantalla_en_construccion(titulo, archivo)
-        paginas.append(st.Page(destino, title=titulo, icon=icono, url_path=url,
+        paginas.append(st.Page(destino, title=titulo, url_path=url,
                                default=(url == "panel")))
     return paginas
 
 
 def paginas_de_operacion():
-    return [st.Page(pantalla_operacion(modulos), title=titulo, icon=icono, url_path=url)
-            for titulo, modulos, icono, url in OPERACION]
+    return [st.Page(pantalla_operacion(modulos), title=titulo, url_path=url)
+            for titulo, modulos, _, url in OPERACION]
 
 
 st.logo(str(LOGO_KARUTECH), size="large")
@@ -218,6 +207,45 @@ st.session_state.setdefault("mozo_actual", None)
 if st.session_state.mozo_actual:
     st.sidebar.success(f"Mozo en turno: {st.session_state.mozo_actual}")
 
-menu = st.navigation({"Análisis": paginas_de_analisis(), "Operación": paginas_de_operacion()},
-                     expanded=True)
-menu.run()
+@lru_cache(maxsize=None)
+def imagen_icono(modulo):
+    """Reutiliza los PNG existentes en un tamaño adecuado para la interfaz."""
+    with Image.open(operacion.ruta_icono_modulo(modulo)) as original:
+        icono = original.convert("RGBA")
+    icono.thumbnail((96, 96), Image.Resampling.LANCZOS)
+    archivo = BytesIO()
+    icono.save(archivo, format="PNG", optimize=True)
+    return "data:image/png;base64," + b64encode(archivo.getvalue()).decode("ascii")
+
+
+analisis = paginas_de_analisis()
+operaciones = paginas_de_operacion()
+menu = st.navigation({"Análisis": analisis, "Operación": operaciones}, position="hidden")
+
+with st.sidebar:
+    for seccion, paginas, opciones in (
+        ("Análisis", analisis, ANALISIS),
+        ("Operación", operaciones, OPERACION),
+    ):
+        st.markdown(f"**{seccion}**")
+        for pagina, (titulo, _, icono, _) in zip(paginas, opciones):
+            st.page_link(pagina, label=f"![]({imagen_icono(icono)}) {titulo}")
+
+# Comparar locales y las pantallas de operación ya muestran su PNG junto al título.
+iconos_analisis = {
+    pagina.url_path: icono
+    for pagina, (_, archivo, icono, _) in zip(analisis, ANALISIS)
+    if archivo is not None
+}
+if menu.url_path in iconos_analisis:
+    imagen = imagen_icono(iconos_analisis[menu.url_path])
+    st.markdown(
+        f'<style>.st-key-karutech-titulo-analisis {{'
+        f'--karutech-icono-titulo: url("{imagen}");'
+        '}</style>',
+        unsafe_allow_html=True,
+    )
+    with st.container(key="karutech-titulo-analisis"):
+        menu.run()
+else:
+    menu.run()
