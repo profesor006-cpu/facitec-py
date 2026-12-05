@@ -175,7 +175,7 @@ def cargar_items(comanda, carta, mozo):
             continue
         texto = pedir(f"Cantidad de '{producto.nombre}'",
                       "entero de 1 o más, Enter = 1") or "1"
-        if not texto.isdigit() or int(texto) < 1:
+        if not texto.isdecimal() or int(texto) < 1:
             error("La cantidad tiene que ser un número entero de 1 o más,\n"
                   "escrito sin letras ni decimales.")
             continue
@@ -194,7 +194,7 @@ def elegir_comanda(mozo, estado, carta):
     for comanda in comandas:
         print(f"  {comanda.etiqueta()} - {usd(comanda.calcular_total(carta))}")
     texto = pedir("Numero de comanda", "uno de los numeros de arriba, ej.: 1")
-    if not texto.isdigit():
+    if not texto.isdecimal():
         error("Hay que escribir el número de una de las comandas de arriba,\n"
               "usando solo dígitos.")
         return None
@@ -260,7 +260,7 @@ def menu(restaurante=None, mesas=None):
                 continue
 
             texto = pedir("Numero de mesa", "entero mayor que cero, ej.: 1")
-            if not texto.isdigit() or int(texto) <= 0:
+            if not texto.isdecimal() or int(texto) <= 0:
                 error("El número de mesa tiene que ser un entero mayor que cero,\n"
                       "escrito solo con dígitos.")
                 continue
@@ -341,7 +341,7 @@ def menu(restaurante=None, mesas=None):
             for comanda in anulables:
                 print(f"  {comanda.etiqueta()} | {comanda.estado}")
             texto = pedir("Numero de comanda a anular", "uno de los numeros de arriba")
-            comanda = mozo.buscar(int(texto)) if texto.isdigit() else None
+            comanda = mozo.buscar(int(texto)) if texto.isdecimal() else None
             if comanda is None or comanda not in anulables:
                 error("Hay que escribir el número de una de las comandas de arriba.")
                 continue

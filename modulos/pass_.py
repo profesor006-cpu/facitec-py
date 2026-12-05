@@ -134,7 +134,7 @@ class Pass:
         print()
         ejemplo = str(self.cola[0].numero)
         texto = pedir("Numero de comanda terminada", "ej.: " + ejemplo)
-        if not texto.isdigit():
+        if not texto.isdecimal():
             error("Hay que escribir solo el numero de la comanda, por"
                           f" ejemplo {ejemplo}. No lleva letras ni el simbolo #.")
             return
