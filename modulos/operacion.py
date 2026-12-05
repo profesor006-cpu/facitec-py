@@ -195,7 +195,7 @@ def mostrar_graficos_datasets(tabla):
         datos = tabla.loc[tabla["dia"].eq(dia)].copy()
         st.caption("Los turnos que terminan de madrugada se cuentan en el día de apertura.")
         if "estado" in datos:
-            pendientes = datos.loc[datos["estado"].str.contains("por confirmar", na=False), "restaurante"]
+            pendientes = datos.loc[datos["estado"].astype("string").str.contains("por confirmar", na=False), "restaurante"]
             if not pendientes.empty:
                 st.caption("Horario publicado pendiente de confirmación: " + ", ".join(pendientes))
         mostrar_barras_comparativas(datos, "horas_atencion_publicadas", "Horas de atención")

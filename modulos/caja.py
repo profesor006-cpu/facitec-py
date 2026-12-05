@@ -41,7 +41,7 @@ def elegir_comandas(comandas, texto):
     por_numero = {c.numero: c for c in comandas}
     elegidas = []
     for parte in texto.replace(" ", "").split(","):
-        if not parte.isdigit() or int(parte) not in por_numero:
+        if not parte.isdecimal() or int(parte) not in por_numero:
             return None
         if por_numero[int(parte)] not in elegidas:
             elegidas.append(por_numero[int(parte)])
@@ -99,7 +99,7 @@ def gestionar_caja(restaurante):
             mesa_id = pedir("Numero de mesa a cobrar", "ej.: " + str(mesas_con_deuda[0]))
 
             # Validacion: solo digitos (evita letras, vacios y numeros negativos)
-            if not mesa_id.isdigit():
+            if not mesa_id.isdecimal():
                 error("Debe ingresar un número de mesa válido: solo dígitos,\n"
                       "por ejemplo 1.")
                 continue

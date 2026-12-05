@@ -149,7 +149,7 @@ def pedir_entero(etiqueta, ejemplo, minimo=1, maximo=None, cancelable=True):
             error(f"Este dato es obligatorio. Escriba un numero {rango}, por ejemplo {ejemplo}.")
             continue
         # Debe ser un entero: se rechazan letras, decimales y simbolos
-        if not texto.lstrip("-").isdigit():
+        if not texto.removeprefix("-").isdecimal():
             error(f"'{texto}' no es un numero entero. Escriba solo digitos, por ejemplo {ejemplo}.")
             continue
         valor = int(texto)
