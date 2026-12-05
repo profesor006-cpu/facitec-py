@@ -35,7 +35,7 @@ def limpiar(tabla):
         antes = limpia["categoria"].astype("string")
         normal = antes.str.strip().str.replace(r"\s+", " ", regex=True)
         claves = (normal.str.casefold().str.normalize("NFKD")
-                  .str.replace(r"[\u0300-\u036f]", "", regex=True))
+                  .str.replace("[\u0300-\u036f]", "", regex=True))
         canonicas = dict(zip(claves.dropna()[::-1], normal[claves.notna()][::-1]))
         canonicas.update(CATEGORIAS)
         despues = claves.map(canonicas)
