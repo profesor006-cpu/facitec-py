@@ -1,13 +1,15 @@
 """Base de datos SQLite del restaurante.
 
 Aca se guardan la carta, las mesas, los clientes, las comandas y las ventas,
-todo en el archivo datos/restaurante.db.
+todo en el archivo datos/restaurante.db. Los montos estan en dolares (ver moneda.py).
 """
 import json
 import os
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime
+
+from modulos.moneda import de_guaranies, redondear
 
 CARPETA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "datos")
 RUTA_BD = os.path.join(CARPETA, "restaurante.db")
@@ -17,7 +19,7 @@ ESQUEMA = """
 CREATE TABLE IF NOT EXISTS productos (
     codigo         TEXT PRIMARY KEY,
     nombre         TEXT NOT NULL,
-    precio         INTEGER NOT NULL,
+    precio         REAL NOT NULL,
     disponible     INTEGER NOT NULL DEFAULT 1,
     categoria      TEXT NOT NULL DEFAULT 'Sin categoría',
     almacenamiento TEXT NOT NULL DEFAULT 'Ambiente'
@@ -35,7 +37,7 @@ CREATE TABLE IF NOT EXISTS registros_desperdicio (
     preparado      INTEGER NOT NULL,
     vendido        INTEGER NOT NULL,
     desperdicio    INTEGER NOT NULL,
-    costo_gs       INTEGER NOT NULL,
+    costo_usd      REAL NOT NULL,
     motivo         TEXT NOT NULL,
     origen         TEXT NOT NULL
 );
@@ -74,9 +76,9 @@ CREATE TABLE IF NOT EXISTS ventas (
     fecha    TEXT NOT NULL,
     mesa     INTEGER NOT NULL,
     comandas TEXT NOT NULL,
-    subtotal INTEGER NOT NULL,
-    iva      INTEGER NOT NULL,
-    total    INTEGER NOT NULL
+    subtotal REAL NOT NULL,
+    iva      REAL NOT NULL,
+    total    REAL NOT NULL
 );
 """
 
@@ -114,11 +116,49 @@ def _actualizar_esquema(con):
         con.execute("ALTER TABLE productos ADD COLUMN categoria TEXT NOT NULL DEFAULT 'Sin categoría'")
     if "almacenamiento" not in columnas:
         con.execute("ALTER TABLE productos ADD COLUMN almacenamiento TEXT NOT NULL DEFAULT 'Ambiente'")
+    _pasar_a_dolares(con)
     con.commit()
 
 
+def _pasar_a_dolares(con):
+    """Convierte a dolares una base que se creo cuando el sistema usaba guaranies.
+
+    La base guarda en user_version si ya se convirtio, asi se hace una sola vez. Los platos
+    de la carta inicial toman su precio nuevo en dolares y los demas se convierten con la
+    cotizacion fija; por ejemplo, la pizza de 60.000 Gs. pasa a US$ 10,00.
+    """
+    if con.execute("PRAGMA user_version").fetchone()[0] >= 1:
+        return
+    from modulos.menu import INICIALES, PRECIOS_EN_GUARANIES   # evita la importacion circular
+
+    for fila in con.execute("SELECT codigo, precio FROM productos").fetchall():
+        if PRECIOS_EN_GUARANIES.get(fila["codigo"]) == fila["precio"]:
+            precio = INICIALES[fila["codigo"]][1]
+        else:
+            precio = de_guaranies(fila["precio"])
+        con.execute("UPDATE productos SET precio = ? WHERE codigo = ?", (precio, fila["codigo"]))
+
+    for fila in con.execute("SELECT id, subtotal, iva, total FROM ventas").fetchall():
+        con.execute("UPDATE ventas SET subtotal = ?, iva = ?, total = ? WHERE id = ?",
+                    (de_guaranies(fila["subtotal"]), de_guaranies(fila["iva"]),
+                     de_guaranies(fila["total"]), fila["id"]))
+
+    columnas = {fila["name"] for fila in con.execute("PRAGMA table_info(registros_desperdicio)")}
+    if "costo_gs" in columnas:
+        con.execute("ALTER TABLE registros_desperdicio RENAME COLUMN costo_gs TO costo_usd")
+    # El año simulado se vuelve a generar ya en dolares; los registros reales se convierten
+    con.execute("DELETE FROM registros_desperdicio WHERE origen = 'simulado'")
+    for fila in con.execute("SELECT id, costo_usd FROM registros_desperdicio").fetchall():
+        con.execute("UPDATE registros_desperdicio SET costo_usd = ? WHERE id = ?",
+                    (de_guaranies(fila["costo_usd"]), fila["id"]))
+    con.execute("PRAGMA user_version = 1")
+
+
 def _importar_json(con):
-    """La primera vez, trae a la base lo que ya estaba guardado en los JSON viejos."""
+    """La primera vez, trae a la base lo que ya estaba guardado en los JSON viejos.
+
+    Los JSON son de cuando el sistema usaba guaranies, asi que los precios se convierten.
+    """
     menu_json = os.path.join(CARPETA, "menu.json")
     comandas_json = os.path.join(CARPETA, "comandas.json")
     try:
@@ -127,7 +167,7 @@ def _importar_json(con):
                 for codigo, p in json.load(archivo).items():
                     con.execute("INSERT OR IGNORE INTO productos (codigo, nombre, precio, disponible)"
                                 " VALUES (?, ?, ?, ?)",
-                                (codigo, p["nombre"], p["precio"], int(p["disponible"])))
+                                (codigo, p["nombre"], de_guaranies(p["precio"]), int(p["disponible"])))
         if os.path.exists(comandas_json):
             with open(comandas_json, encoding="utf-8") as archivo:
                 for c in json.load(archivo):
@@ -282,7 +322,7 @@ def registrar_venta(mesa, numeros_comandas, subtotal, iva, total):
             "INSERT INTO ventas (fecha, mesa, comandas, subtotal, iva, total) VALUES (?, ?, ?, ?, ?, ?)",
             (datetime.now().strftime(FORMATO_FECHA), mesa,
              ",".join(str(n) for n in numeros_comandas),
-             round(subtotal), round(iva), round(total)))
+             redondear(subtotal), redondear(iva), redondear(total)))
 
 
 def ventas_desde(fecha):

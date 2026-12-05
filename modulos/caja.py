@@ -3,6 +3,7 @@ from modulos.entrada import (aviso, error, info, limpiar, ok, pausa, pedir,
                              pedir_si_no, titulo)
 from modulos.base_datos import registrar_venta
 from modulos.mozo import COBRADA, ENTREGADA, Mozo
+from modulos.moneda import redondear, usd
 
 IVA = 0.10
 
@@ -10,8 +11,8 @@ IVA = 0.10
 def calcular_cuenta(comandas, carta):
     """Devuelve subtotal, IVA y total de las comandas de una mesa."""
     subtotal = sum(c.calcular_total(carta) for c in comandas)
-    impuesto = subtotal * IVA
-    return subtotal, impuesto, subtotal + impuesto
+    impuesto = redondear(subtotal * IVA)
+    return subtotal, impuesto, redondear(subtotal + impuesto)
 
 
 def cerrar_cuenta(num_mesa, comandas, registro, mesas, carta):
@@ -83,7 +84,7 @@ def gestionar_caja(restaurante):
                 for comanda in pendientes:
                     total = comanda.calcular_total(restaurante.carta)
                     print(
-                        f"  - Mesa {comanda.mesa} | Comanda #{comanda.numero} | Mozo: {comanda.mozo} | Total: Gs. {total:,.0f}")
+                        f"  - Mesa {comanda.mesa} | Comanda #{comanda.numero} | Mozo: {comanda.mozo} | Total: {usd(total)}")
 
         elif opcion_caja == "2":
             registro = Mozo("Caja")
@@ -117,7 +118,7 @@ def gestionar_caja(restaurante):
             if len(comandas_mesa) > 1:
                 print("Comandas entregadas de la mesa:")
                 for c in comandas_mesa:
-                    print(f"  {c.etiqueta()} | Gs. {c.calcular_total(restaurante.carta):,.0f}")
+                    print(f"  {c.etiqueta()} | {usd(c.calcular_total(restaurante.carta))}")
                 texto = pedir("Comandas a cobrar", "Enter = todas, o numeros separados por coma, ej.: "
                               + str(comandas_mesa[0].numero))
                 elegidas = elegir_comandas(comandas_mesa, texto)
@@ -142,12 +143,12 @@ def gestionar_caja(restaurante):
                     nombre = prod.nombre if prod else item["codigo"]
                     p_unit = prod.precio if prod else 0
                     print(
-                        f"  {item['cantidad']}x {nombre:<20} Gs. {p_unit * item['cantidad']:,.0f}")
+                        f"  {item['cantidad']}x {nombre:<20} {usd(p_unit * item['cantidad'])}")
 
             print("-" * 40)
-            print(f"Subtotal:      Gs. {subtotal:,.0f}")
-            print(f"IVA (10%):     Gs. {impuesto:,.0f}")
-            print(f"TOTAL A PAGAR: Gs. {total_a_pagar:,.0f}")
+            print(f"Subtotal:      {usd(subtotal)}")
+            print(f"IVA (10%):     {usd(impuesto)}")
+            print(f"TOTAL A PAGAR: {usd(total_a_pagar)}")
             print("-" * 40)
 
             # pedir_si_no repite la pregunta en rojo hasta que respondan s o n
