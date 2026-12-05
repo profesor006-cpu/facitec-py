@@ -15,14 +15,10 @@ from modulos.desperdicio import (COSTO_INSUMO, DIAS, FRANJAS, MOTIVOS, PREFIJO_B
                                  por_motivo, por_plato, registrar_merma, registrar_preparado,
                                  registros_de_hoy, resumen, simular_ahorro,
                                  sugerencia_preparacion, tabla_desperdicio)
+from modulos.moneda import usd
 
 COLOR = "#A65D3F"
 COLOR_ALERTA = "#FF6600"
-
-
-def _gs(valor):
-    """Formatea guaranies con punto de miles: 1234567 -> Gs. 1.234.567"""
-    return "Gs. " + f"{int(valor):,}".replace(",", ".")
 
 
 def _platos(carta):
@@ -101,7 +97,7 @@ def _pestana_analisis(carta):
     c1, c2, c3, c4 = st.columns(4)
     c1.metric("Desperdicio", f"{datos['porcentaje']:.1f} %".replace(".", ","),
               help="Porciones desperdiciadas sobre porciones preparadas.")
-    c2.metric("Pérdida estimada", _gs(datos["costo_gs"]),
+    c2.metric("Pérdida estimada", usd(datos["costo_usd"]),
               help=f"Se calcula con un costo de insumo del {int(COSTO_INSUMO * 100)} % del precio de venta (supuesto).")
     c3.metric("Plato crítico", datos["plato_critico"] or "-")
     c4.metric("Día crítico", datos["dia_critico"] or "-")
@@ -111,10 +107,10 @@ def _pestana_analisis(carta):
     st.subheader("Qué tiramos más")
     pareto = por_plato(tabla)
     barras = alt.Chart(pareto).mark_bar(color=COLOR_ALERTA).encode(
-        x=alt.X("costo_gs:Q", title="Pérdida estimada (Gs.)"),
+        x=alt.X("costo_usd:Q", title="Pérdida estimada (US$)"),
         y=alt.Y("plato:N", sort="-x", title=None, axis=alt.Axis(labelLimit=220, labelFontSize=14)),
         tooltip=["plato", alt.Tooltip("desperdicio:Q", title="Porciones"),
-                 alt.Tooltip("costo_gs:Q", title="Pérdida (Gs.)", format=","),
+                 alt.Tooltip("costo_usd:Q", title="Pérdida (US$)", format=","),
                  alt.Tooltip("acumulado_pct:Q", title="% acumulado")])
     st.altair_chart(barras.properties(height=36 * len(pareto) + 40), use_container_width=True)
     if len(pareto) >= 2:
@@ -140,18 +136,18 @@ def _pestana_analisis(carta):
         st.caption("Todavía no hay mermas anotadas con motivo en este período.")
     else:
         grafico = alt.Chart(motivos).mark_bar(color=COLOR).encode(
-            x=alt.X("costo_gs:Q", title="Pérdida estimada (Gs.)"),
+            x=alt.X("costo_usd:Q", title="Pérdida estimada (US$)"),
             y=alt.Y("motivo:N", sort="-x", title=None, axis=alt.Axis(labelLimit=260, labelFontSize=14)),
-            tooltip=["motivo", "porciones", alt.Tooltip("costo_gs:Q", format=",")])
+            tooltip=["motivo", "porciones", alt.Tooltip("costo_usd:Q", format=",")])
         st.altair_chart(grafico.properties(height=36 * len(motivos) + 40), use_container_width=True)
 
     st.subheader("Simulador de ahorro")
     reduccion = st.slider("Si el desperdicio bajara un…", 5, 50, 20, step=5, format="%d %%",
                           key="desp_reduccion")
-    ahorro = simular_ahorro(datos["costo_gs"], reduccion, dias)
+    ahorro = simular_ahorro(datos["costo_usd"], reduccion, dias)
     s1, s2 = st.columns(2)
-    s1.metric("Ahorro por mes", _gs(ahorro["mes_gs"]))
-    s2.metric("Ahorro por año", _gs(ahorro["anio_gs"]))
+    s1.metric("Ahorro por mes", usd(ahorro["mes_usd"]))
+    s2.metric("Ahorro por año", usd(ahorro["anio_usd"]))
 
     with st.expander("Ver la tabla completa"):
         vista = tabla.copy()

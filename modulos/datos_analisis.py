@@ -19,9 +19,10 @@ import pandas as pd
 
 from modulos.base_datos import CARPETA, conexion
 from modulos.menu import INICIALES, Producto
+from modulos.moneda import redondear
 
 COLUMNAS = ["fecha", "dia_semana", "franja", "estacion", "tipo_evento", "plato", "categoria",
-            "almacenamiento", "preparado", "vendido", "desperdicio", "costo_gs", "motivo", "origen"]
+            "almacenamiento", "preparado", "vendido", "desperdicio", "costo_usd", "motivo", "origen"]
 DIAS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"]
 FRANJAS = ["Almuerzo", "Merienda", "Cena"]
 ESTACIONES = ["Verano", "Otoño", "Invierno", "Primavera"]
@@ -140,7 +141,7 @@ def generar_simulados(desde=INICIO_SIMULADO, hasta=FIN_SIMULADO, semilla=7):
                     "preparado": preparado, "vendido": vendido, "desperdicio": desperdicio,
                     "origen": "simulado",
                 }
-                registro["costo_gs"] = round(registro["desperdicio"] * producto.precio * PROPORCION_COSTO)
+                registro["costo_usd"] = redondear(registro["desperdicio"] * producto.precio * PROPORCION_COSTO)
                 registro["motivo"] = motivo_de(registro, azar) if registro["desperdicio"] else "Sin desperdicio"
                 registros.append(registro)
         dia += timedelta(days=1)
