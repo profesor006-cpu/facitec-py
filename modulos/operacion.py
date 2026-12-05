@@ -54,7 +54,17 @@ ICONOS_MODULOS = {
     "Cocina": "cocina.png",
     "Caja": "caja.png",
     "Reportes": "reportes.png",
-    "Desperdicio": "reportes.png",   # provisorio: reemplazar por un icono propio
+    "Panel principal": "panel_principal.png",
+    "Calidad de datos": "calidad_datos.png",
+    "Tipos de comida": "tipos_comida.png",
+    "Almacenamiento": "almacenamiento.png",
+    "Eventos y estaciones": "eventos_estaciones.png",
+    "Clasificación": "clasificacion.png",
+    "Comparar locales": "comparar_locales.png",
+    "Recomendaciones": "recomendaciones.png",
+    "Desperdicio": "desperdicio.png",
+    "Mesas y clientes": "mesas_clientes.png",
+    "Caja y menú": "caja_menu.png",
     "Datasets": "datasets.png",
 }
 
@@ -340,7 +350,7 @@ def detalle(comanda, carta):
     return ", ".join(partes) or "Sin platos todavía"
 
 
-def mostrar(pagina):
+def mostrar(pagina, titulo=None):
     """Dibuja una pantalla de Operación. Los datos se leen de la base en cada clic."""
     carta = Carta()
     mesas = cargar_mesas()
@@ -872,11 +882,11 @@ def mostrar(pagina):
                             use_container_width=True)
 
     elif pagina == "Desperdicio":
-        mostrar_titulo_modulo("Desperdicio", "Desperdicio")
+        mostrar_titulo_modulo("Registrar desperdicio", "Desperdicio")
         mostrar_desperdicio(carta)
 
     elif pagina == "Datasets":
-        mostrar_titulo_modulo("Datasets", "Datasets")
+        mostrar_titulo_modulo(titulo or "Datasets", titulo or "Datasets")
         carpeta = Path(__file__).resolve().parent.parent / "datasets"
         archivos = sorted(carpeta.glob("*.csv"))
         archivo = st.file_uploader("Cargar CSV para esta sesión", type=["csv"])
