@@ -128,8 +128,10 @@ class Carta:
         # Se trabaja en centavos para que la tabla tenga columnas enteras; con un
         # presupuesto de US$ 20 son 2.000 columnas, que se recorren rapido
         lista = [p for p in self.productos.values() if p.disponible]
-        capacidad = round(presupuesto * 100)
         pesos = [round(p.precio * 100) for p in lista]
+        # Si el presupuesto alcanza para toda la carta, la tabla no necesita ser mas ancha;
+        # sin este limite, US$ 100.000 serian diez millones de columnas y se trabaria
+        capacidad = min(round(presupuesto * 100), sum(pesos))
         if capacidad <= 0 or not lista:
             return [], 0
 
