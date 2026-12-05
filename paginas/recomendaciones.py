@@ -18,18 +18,11 @@ import altair as alt
 import streamlit as st
 
 from modulos.datos_analisis import datos_analisis
+from modulos.moneda import usd
 
 TERRACOTA = "#A65D3F"
 NARANJA = "#FF6600"
 TINTA = "#141010"
-
-
-def gs(valor):
-    return f"{valor:,.0f} Gs.".replace(",", ".")
-
-
-def millones(valor):
-    return f"{valor / 1_000_000:.1f} M Gs.".replace(".", ",", 1)
 
 
 def pct(valor):
@@ -48,14 +41,14 @@ def tabla_por_plato_y_dia(datos, margen):
     """Promedio por servicio de cada plato en cada día de la semana y cuánto preparar."""
     t = (datos.groupby(["plato", "dia_semana"])
          .agg(preparado=("preparado", "mean"), vendido=("vendido", "mean"),
-              tirado=("desperdicio", "mean"), perdida_gs=("costo_gs", "sum"))
+              tirado=("desperdicio", "mean"), perdida_usd=("costo_usd", "sum"))
          .reset_index())
     t["desperdicio_pct"] = [porcentaje(a, b) for a, b in zip(t["tirado"], t["preparado"])]
     t["sugerido"] = [math.ceil(v * (1 + margen)) for v in t["vendido"]]
     # solo tiene sentido recomendar preparar menos si hoy se prepara de más
     t = t[t["sugerido"] < t["preparado"].round()].copy()
     t["ahorro_porciones"] = t["preparado"].round() - t["sugerido"]
-    return t.sort_values("perdida_gs", ascending=False)
+    return t.sort_values("perdida_usd", ascending=False)
 
 
 def seccion_preparacion(datos):
@@ -74,12 +67,12 @@ def seccion_preparacion(datos):
                     f"{fila.preparado:.0f} porciones por servicio y se venden {fila.vendido:.1f}. "
                     f"Preparar **{fila.sugerido}** evitaría tirar {fila.ahorro_porciones:.0f} "
                     f"{'porción' if fila.ahorro_porciones == 1 else 'porciones'} por servicio.")
-    top = top.assign(perdida_gs=top["perdida_gs"].map(gs))
+    top = top.assign(perdida_usd=top["perdida_usd"].map(usd))
     vista = top.rename(columns={
         "plato": "Plato", "dia_semana": "Día", "preparado": "Se prepara (prom.)",
         "vendido": "Se vende (prom.)", "tirado": "Se tira (prom.)",
         "desperdicio_pct": "Desperdicio %", "sugerido": "Preparar",
-        "perdida_gs": "Pérdida del año"})
+        "perdida_usd": "Pérdida del año"})
     st.dataframe(
         vista[["Plato", "Día", "Se prepara (prom.)", "Se vende (prom.)", "Se tira (prom.)",
                "Desperdicio %", "Preparar", "Pérdida del año"]],
@@ -100,7 +93,7 @@ def seccion_compras(datos):
                "se está comprando de más.")
     t = (datos.groupby(["categoria", "estacion"])
          .agg(preparado=("preparado", "sum"), tirado=("desperdicio", "sum"),
-              perdida=("costo_gs", "sum")).reset_index())
+              perdida=("costo_usd", "sum")).reset_index())
     t["desperdicio_pct"] = [porcentaje(a, b) for a, b in zip(t["tirado"], t["preparado"])]
     mapa = alt.Chart(t).mark_rect().encode(
         x=alt.X("estacion:N", title=None, sort=["Verano", "Otoño", "Invierno", "Primavera"]),
@@ -108,7 +101,7 @@ def seccion_compras(datos):
         color=alt.Color("desperdicio_pct:Q", title="% desperdicio",
                         scale=alt.Scale(range=["#FBF5EE", NARANJA, TERRACOTA])),
         tooltip=["categoria", "estacion", alt.Tooltip("desperdicio_pct:Q", format=".1f"),
-                 alt.Tooltip("perdida:Q", format=",.0f", title="Pérdida (Gs.)")])
+                 alt.Tooltip("perdida:Q", format=",.0f", title="Pérdida (US$)")])
     texto = mapa.mark_text(fontSize=13).encode(
         text=alt.Text("desperdicio_pct:Q", format=".1f"),
         color=alt.value(TINTA))
@@ -117,7 +110,7 @@ def seccion_compras(datos):
     peor = t.sort_values("desperdicio_pct", ascending=False).head(3)
     for fila in peor.itertuples():
         st.markdown(f"- **{fila.categoria}, en {fila.estacion.lower()}:** se tira "
-                    f"{pct(fila.desperdicio_pct)} de lo preparado ({gs(fila.perdida)} en la época). "
+                    f"{pct(fila.desperdicio_pct)} de lo preparado ({usd(fila.perdida)} en la época). "
                     f"Conviene comprar menos insumos para esta categoría en esos meses.")
     mejor = t.sort_values("desperdicio_pct").iloc[0]
     st.markdown(f"- **Lo que mejor se compra:** {mejor.categoria} en {mejor.estacion.lower()}, "
@@ -130,7 +123,7 @@ def seccion_menu(datos):
                "el menú por la mediana de los dos valores.")
     t = (datos.groupby("plato")
          .agg(vendido=("vendido", "sum"), preparado=("preparado", "sum"),
-              perdida=("costo_gs", "sum"), categoria=("categoria", "first")).reset_index())
+              perdida=("costo_usd", "sum"), categoria=("categoria", "first")).reset_index())
     tirado = datos.groupby("plato")["desperdicio"].sum()
     t["desperdicio_pct"] = [porcentaje(tirado[p], pr) for p, pr in zip(t["plato"], t["preparado"])]
     med_v, med_d = t["vendido"].median(), t["desperdicio_pct"].median()
@@ -177,7 +170,7 @@ def seccion_menu(datos):
 def seccion_almacenamiento_y_eventos(datos):
     st.subheader("4. Almacenamiento y eventos")
     alm = datos.groupby("almacenamiento").agg(
-        p=("preparado", "sum"), t=("desperdicio", "sum"), g=("costo_gs", "sum")).reset_index()
+        p=("preparado", "sum"), t=("desperdicio", "sum"), g=("costo_usd", "sum")).reset_index()
     alm["pct"] = [porcentaje(a, b) for a, b in zip(alm["t"], alm["p"])]
     alm = alm.sort_values("pct", ascending=False)
     peor, mejor = alm.iloc[0], alm.iloc[-1]
@@ -202,14 +195,14 @@ def seccion_almacenamiento_y_eventos(datos):
 
 def seccion_ahorro(datos):
     st.subheader("5. Cuánto se ahorraría")
-    total = datos["costo_gs"].sum()
+    total = datos["costo_usd"].sum()
     dias = datos["fecha"].nunique() or 1
     reduccion = st.slider("Si se reduce el desperdicio en", 5, 50, 20, step=5, format="%d %%")
     ahorro = total * reduccion / 100
     c1, c2, c3 = st.columns(3)
-    c1.metric("Pérdida del período", millones(total))
-    c2.metric("Ahorro estimado", millones(ahorro))
-    c3.metric("Ahorro por mes", millones(ahorro / dias * 30))
+    c1.metric("Pérdida del período", usd(total, 0))
+    c2.metric("Ahorro estimado", usd(ahorro, 0))
+    c3.metric("Ahorro por mes", usd(ahorro / dias * 30, 0))
     st.caption("El costo es una estimación: se toma el 35 % del precio de venta de cada porción "
                "como costo de los insumos.")
 
@@ -221,7 +214,7 @@ def conclusiones(datos):
     st.markdown(
         f"Se prepararon {miles(total_prep)} porciones y se tiraron {miles(total_tirado)} "
         f"({pct(porcentaje(total_tirado, total_prep))}), una pérdida estimada de "
-        f"{miles(datos['costo_gs'].sum())} guaraníes. Las medidas con más efecto son preparar menos "
+        f"{usd(datos['costo_usd'].sum(), 0)}. Las medidas con más efecto son preparar menos "
         f"en los días y platos críticos, ajustar la compra según la estación, revisar los platos "
         f"que se venden poco y desperdician mucho, y guardar mejor lo que hoy queda a "
         f"temperatura ambiente. Estas recomendaciones salen de reglas simples sobre los datos; "

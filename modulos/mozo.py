@@ -4,6 +4,7 @@ from modulos.base_datos import cliente_de_mesa, conexion, registrar_mozo
 from modulos.entrada import (error, info, limpiar, ok, pausa, pedir,
                              pedir_texto, titulo)
 from modulos.menu import obtener_carta
+from modulos.moneda import redondear, usd
 
 
 FORMATO_HORA = "%Y-%m-%d %H:%M:%S"
@@ -44,7 +45,7 @@ class Comanda:
             producto = carta.obtener(item["codigo"])
             if producto:
                 total += producto.precio * item["cantidad"]
-        return total
+        return redondear(total)
 
     def minutos_de_espera(self):
         return int((datetime.now() - self.hora).total_seconds() // 60)
@@ -61,9 +62,9 @@ class Comanda:
             producto = carta.obtener(item["codigo"])
             nombre = producto.nombre if producto else item["codigo"]
             print(f"  {item['cantidad']:>2} x {nombre:<24}"
-                  f" {(producto.precio * item['cantidad']) if producto else 0:>7,} Gs."
+                  f" {usd((producto.precio * item['cantidad']) if producto else 0):>11}"
                   f"{'  (' + item['obs'] + ')' if item['obs'] else ''}")
-        print(f"  TOTAL: {self.calcular_total(carta):,} Gs.")
+        print(f"  TOTAL: {usd(self.calcular_total(carta))}")
 
     def a_diccionario(self):
         return {"numero": self.numero, "mesa": self.mesa, "mozo": self.mozo,
@@ -191,7 +192,7 @@ def elegir_comanda(mozo, estado, carta):
         error(f"No hay comandas en estado '{estado}'.")
         return None
     for comanda in comandas:
-        print(f"  {comanda.etiqueta()} - {comanda.calcular_total(carta):,} Gs.")
+        print(f"  {comanda.etiqueta()} - {usd(comanda.calcular_total(carta))}")
     texto = pedir("Numero de comanda", "uno de los numeros de arriba, ej.: 1")
     if not texto.isdigit():
         error("Hay que escribir el número de una de las comandas de arriba,\n"
@@ -323,7 +324,7 @@ def menu(restaurante=None, mesas=None):
             if comanda:
                 mozo.cambiar_estado(comanda, ENTREGADA)
                 ok(f"Comanda #{comanda.numero} entregada en la mesa"
-                   f" {comanda.mesa}. Total: {comanda.calcular_total(carta):,} Gs.")
+                   f" {comanda.mesa}. Total: {usd(comanda.calcular_total(carta))}")
 
         elif opcion == "5":
             if not mozo.comandas:

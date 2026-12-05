@@ -17,6 +17,7 @@ from rich import box
 from pyfiglet import figlet_format
 
 from modulos.base_datos import ventas_desde
+from modulos.moneda import usd
 
 
 console = Console()
@@ -342,7 +343,7 @@ def mostrar_inicio(mesas=None, opciones_menu=None):
         f"[bold cyan]🍽 Mesas: "
         f"{ocupadas}/{len(mesas)}[/bold cyan]"
         "    [bold green]▂▄▆ Ventas del día: "
-        f"G. {ventas_hoy:,}[/bold green]"
+        f"{usd(ventas_hoy)}[/bold green]"
         "    [bold yellow]⚠ Alertas: 0[/bold yellow]"
     )
 

@@ -15,20 +15,13 @@ import altair as alt
 import streamlit as st
 
 from modulos.datos_analisis import ESTACIONES, EVENTOS, FRANJAS, datos_analisis
+from modulos.moneda import usd
 
 AZUL = "#A65D3F"
 DESTACADO = "#FF6600"
 CON_ARTICULO = {"Almuerzo": "el almuerzo", "Merienda": "la merienda", "Cena": "la cena"}
 MESES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"]
-
-
-def gs(valor):
-    return f"{valor:,.0f} Gs.".replace(",", ".")
-
-
-def millones(valor):
-    """Monto corto para los indicadores, que no tienen espacio para todos los digitos."""
-    return f"{valor / 1_000_000:.1f} M Gs.".replace(".", ",", 1)
+ORIGENES = {"Simulados": "simulado", "Registrados en el sistema": "real"}
 
 
 def con_coma(valor):
@@ -47,10 +40,10 @@ def porcentaje(tabla):
 def resumen(tabla, columna, orden):
     """Porcentaje de desperdicio y perdida por dia para cada valor de una columna."""
     grupos = tabla.groupby(columna).agg(preparado=("preparado", "sum"), desperdicio=("desperdicio", "sum"),
-                                        costo_gs=("costo_gs", "sum"), dias=("fecha", "nunique"))
+                                        costo_usd=("costo_usd", "sum"), dias=("fecha", "nunique"))
     grupos = grupos.reindex([o for o in orden if o in grupos.index])
     grupos["porcentaje"] = 100 * grupos["desperdicio"] / grupos["preparado"]
-    grupos["costo_por_dia"] = grupos["costo_gs"] / grupos["dias"]
+    grupos["costo_por_dia"] = grupos["costo_usd"] / grupos["dias"]
     return grupos.reset_index()
 
 
@@ -63,7 +56,7 @@ def grafico_barras(tabla, columna, titulo_eje):
         y=alt.Y("porcentaje:Q", title="Desperdicio (% de lo preparado)"),
         tooltip=[alt.Tooltip(f"{columna}:N", title=titulo_eje),
                  alt.Tooltip("porcentaje:Q", title="Desperdicio (%)", format=".1f"),
-                 alt.Tooltip("costo_por_dia:Q", title="Pérdida por día (Gs.)", format=",.0f"),
+                 alt.Tooltip("costo_por_dia:Q", title="Pérdida por día (US$)", format=",.2f"),
                  alt.Tooltip("dias:Q", title="Días")])
     barras = base.mark_bar(cornerRadiusEnd=4).encode(
         color=alt.condition("datum.mayor", alt.value(DESTACADO), alt.value(AZUL)))
@@ -75,31 +68,38 @@ def mostrar():
     st.title("Eventos y estaciones")
     st.caption("¿Cómo cambia el desperdicio según la época del año y lo que pasa ese día?")
 
-    todos = datos_analisis()
+    # Los simulados y los registrados no se mezclan: unos pocos registros de prueba
+    # cambiarian los porcentajes de todo el año
+    eleccion = st.radio("Datos", list(ORIGENES), horizontal=True)
+    todos = datos_analisis(origen=ORIGENES[eleccion])
     if todos.empty:
-        st.info("Todavía no hay registros de desperdicio para analizar.")
+        st.info("Todavía no hay desperdicio registrado en el sistema. Se anota en Registrar desperdicio.")
         return
 
-    c1, c2 = st.columns([2, 3])
-    inicio, fin = todos["fecha"].min().date(), todos["fecha"].max().date()
-    rango = c1.date_input("Período", (inicio, fin), min_value=inicio, max_value=fin, format="DD/MM/YYYY")
+    # La barra solo ofrece los meses que tienen datos, asi no se puede elegir un periodo vacio
+    meses = sorted(todos["fecha"].dt.to_period("M").unique())
+    nombres = [f"{MESES[m.month - 1]} {m.year % 100:02d}" for m in meses]
+    c1, c2 = st.columns([3, 2])
+    if len(meses) > 1:
+        primero, ultimo = c1.select_slider("Período", options=nombres, value=(nombres[0], nombres[-1]))
+    else:
+        primero = ultimo = nombres[0]
+        c1.caption(f"Período: {nombres[0]}")
     franjas = c2.multiselect("Franja", FRANJAS, default=FRANJAS)
-    # Mientras se elige el rango el campo devuelve una sola fecha; se espera a tener las dos
-    desde, hasta = rango if isinstance(rango, (tuple, list)) and len(rango) == 2 else (inicio, fin)
-    datos = todos[(todos["fecha"].dt.date >= desde) & (todos["fecha"].dt.date <= hasta)
+    mes = todos["fecha"].dt.to_period("M")
+    datos = todos[(mes >= meses[nombres.index(primero)]) & (mes <= meses[nombres.index(ultimo)])
                   & todos["franja"].isin(franjas)]
     if datos.empty:
         st.warning("No hay registros con esos filtros.")
         return
-    if (datos["origen"] == "simulado").all():
+    if eleccion == "Simulados":
         st.info("Estos datos son simulados: sirven para probar el análisis, no son de un restaurante real.")
-    elif (datos["origen"] == "simulado").any():
-        st.info("Estos datos mezclan registros simulados y reales.")
 
     m1, m2, m3, m4 = st.columns(4)
     m1.metric("Desperdicio", pct(porcentaje(datos)))
     m2.metric("Porciones tiradas", f"{datos['desperdicio'].sum():,}".replace(",", "."))
-    m3.metric("Pérdida estimada", millones(datos["costo_gs"].sum()), help=gs(datos["costo_gs"].sum()))
+    # En el indicador va sin centavos para que entre; el monto exacto queda en la ayuda
+    m3.metric("Pérdida estimada", usd(datos["costo_usd"].sum(), 0), help=usd(datos["costo_usd"].sum()))
     m4.metric("Días analizados", datos["fecha"].nunique())
 
     estaciones = resumen(datos, "estacion", ESTACIONES)
